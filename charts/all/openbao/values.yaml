@@ -1,0 +1,4 @@
+image: quay.io/openbao/openbao:2.3.2
+storage:
+  size: 5Gi
+  className: ""
