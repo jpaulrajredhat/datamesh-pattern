@@ -1,0 +1,49 @@
+apiVersion: v1
+kind: ConfigMap
+metadata: {name: superset-config}
+data:
+  superset_config.py: |
+    import os
+    from urllib.parse import quote_plus
+    SECRET_KEY = os.environ["SUPERSET_SECRET_KEY"]
+    SQLALCHEMY_DATABASE_URI = "postgresql+psycopg2://{}:{}@superset-db:5432/{}".format(
+        quote_plus(os.environ["DB_USER"]), quote_plus(os.environ["DB_PASSWORD"]),
+        quote_plus(os.environ["DB_NAME"]))
+    ENABLE_PROXY_FIX = True
+    SESSION_COOKIE_SECURE = True
+    SESSION_COOKIE_HTTPONLY = True
+    SESSION_COOKIE_SAMESITE = "Lax"
+  start.sh: |
+    set -eu
+    mkdir -p "$HOME" "$SUPERSET_HOME" /tmp/superset-deps
+    export PYTHONPATH="/tmp/superset-deps${PYTHONPATH:+:$PYTHONPATH}"
+    {{- if .Values.installMissingDrivers }}
+    python -c 'import trino' || python -m pip install --no-cache-dir --target /tmp/superset-deps 'trino[sqlalchemy]'
+    python -c 'import psycopg2' || python -m pip install --no-cache-dir --target /tmp/superset-deps psycopg2-binary
+    {{- end }}
+    python - <<'PYCODE'
+    import os, time, psycopg2
+    for attempt in range(60):
+        try:
+            with psycopg2.connect(host="superset-db", dbname=os.environ["DB_NAME"], user=os.environ["DB_USER"], password=os.environ["DB_PASSWORD"], connect_timeout=3):
+                break
+        except psycopg2.OperationalError:
+            if attempt == 59:
+                raise
+            time.sleep(3)
+    PYCODE
+    superset db upgrade
+    python - <<'PYCODE'
+    import os
+    from superset.app import create_app
+    app = create_app()
+    with app.app_context():
+        from superset.extensions import appbuilder
+        sm = appbuilder.sm
+        if not sm.find_user(username=os.environ["ADMIN_USERNAME"]):
+            user = sm.add_user(os.environ["ADMIN_USERNAME"], os.environ["ADMIN_FIRST_NAME"], os.environ["ADMIN_LAST_NAME"], os.environ["ADMIN_EMAIL"], sm.find_role("Admin"), password=os.environ["ADMIN_PASSWORD"])
+            if not user:
+                raise RuntimeError("Admin creation failed")
+    PYCODE
+    superset init
+    exec gunicorn --bind 0.0.0.0:{{ .Values.service.port }} --workers 2 --timeout 120 'superset.app:create_app()'

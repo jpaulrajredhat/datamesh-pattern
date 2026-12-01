@@ -8,10 +8,12 @@ airflow:
     enabled: true
 superset:
   image:
-    repository: apache/superset
-    tag: 3.0.4
+    repository: quay.io/osclimate/superset
+    tag: latest
     pullPolicy: IfNotPresent
-  enabled: false
+  enabled: true
+  route:
+    enabled: true
 trino-cluster:
   image:
     repository: trinodb/trino

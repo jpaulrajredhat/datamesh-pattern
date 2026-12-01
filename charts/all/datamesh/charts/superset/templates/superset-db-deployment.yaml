@@ -1,41 +1,33 @@
 apiVersion: apps/v1
 kind: Deployment
-metadata:
-  name: superset-db
-  labels:
-    app.kubernetes.io/name: superset-db
-    app.kubernetes.io/part-of: superset
-    app.kubernetes.io/component: superset-db
+metadata: {name: superset-db}
 spec:
   replicas: 1
+  strategy: {type: Recreate}
   selector:
-    matchLabels:
-      app: superset-db
-      
+    matchLabels: {app: superset-db}
   template:
     metadata:
-      labels:
-        app: superset-db
-        app.kubernetes.io/name: superset-db
-        app.kubernetes.io/part-of: superset
-        app.kubernetes.io/component: superset-db
+      labels: {app: superset-db}
     spec:
+      automountServiceAccountToken: false
       containers:
-        - name: superset-db
-          image: {{ .Values.supersetpostgres.image }}
-          envFrom:
-            - secretRef:
-                name: superset-secret
-          ports:
-            - containerPort: {{ .Values.supersetpostgres.port }}
-          volumeMounts:
-            - mountPath: /var/lib/postgresql/data
-              name: postgres-data
+      - name: superset-db
+        image: {{ .Values.supersetpostgres.image | quote }}
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities: {drop: [ALL]}
+          runAsNonRoot: true
+        env:
+        - {name: POSTGRESQL_USER, value: {{ .Values.supersetpostgres.user | quote }}}
+        - {name: POSTGRESQL_DATABASE, value: {{ .Values.supersetpostgres.db | quote }}}
+        - name: POSTGRESQL_PASSWORD
+          valueFrom:
+            secretKeyRef: {name: datamesh-superset, key: password}
+        ports: [{containerPort: 5432}]
+        readinessProbe:
+          exec: {command: [pg_isready, -U, {{ .Values.supersetpostgres.user | quote }}, -d, {{ .Values.supersetpostgres.db | quote }}]}
+        volumeMounts: [{name: postgres-data, mountPath: /var/lib/pgsql/data}]
       volumes:
-        - name: postgres-data
-        {{- if .Values.supersetpostgres.persistence.enabled }}
-          persistentVolumeClaim:
-            claimName: superset-postgres-data
-        {{- else }}
-          emptyDir: {}
-        {{- end }}
+      - name: postgres-data
+        persistentVolumeClaim: {claimName: superset-postgres-data}
