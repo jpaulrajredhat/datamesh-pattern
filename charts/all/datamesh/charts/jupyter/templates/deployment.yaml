@@ -16,6 +16,21 @@ spec:
       securityContext:
         runAsNonRoot: true
         seccompProfile: {type: RuntimeDefault}
+      initContainers:
+        - name: seed-workspace
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          command: ["/bin/sh", "-ec"]
+          args:
+            - |
+              test -d /home/jovyan/work
+              cp -R -n --no-preserve=ownership,mode /home/jovyan/work/. /persistent-workspace/
+              echo "Built-in workspace initialized"
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: {drop: [ALL]}
+          volumeMounts:
+            - {name: workspace, mountPath: /persistent-workspace}
       containers:
         - name: jupyter
           image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
