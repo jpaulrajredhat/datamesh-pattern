@@ -1,24 +1,16 @@
 replicaCount: 1
-
 image:
-  repository: osclimate/jupyter
-  tag: 1.0
+  repository: quay.io/jpaulraj_se_jboss/jupyter
+  tag: '1.6'
   pullPolicy: IfNotPresent
-
-# service:
-#   type: NodePort
-#   port: 8888
-#   nodePort: 30088
 service:
-  type: ClusterIP # use ClusterIP for OpenShift
+  type: ClusterIP
   port: 8888
-
 persistence:
+  storageClass: gp3-csi
+  size: 10Gi
+route:
   enabled: false
-  storageClass: local
-  accessMode: ReadWriteOnce
-  size: 50Mi
-  hostPath: /workspace
-pvc:
-  enabled: false # false = emptyDir, true = PVC
-  name: jupyter-workspace-pvc
+resources:
+  requests: {cpu: 1, memory: 2Gi}
+  limits: {cpu: 2, memory: 4Gi}

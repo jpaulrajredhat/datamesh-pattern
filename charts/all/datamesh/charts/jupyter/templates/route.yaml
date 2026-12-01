@@ -1,15 +1,13 @@
+{{- if .Values.route.enabled }}
 apiVersion: route.openshift.io/v1
 kind: Route
 metadata:
   name: jupyter
-  labels:
-    app: jupyter
 spec:
-  to:
-    kind: Service
-    name: jupyter
+  to: {kind: Service, name: jupyter}
   port:
     targetPort: {{ .Values.service.port }}
   tls:
     termination: edge
-    insecureEdgeTerminationPolicy: Allow
+    insecureEdgeTerminationPolicy: Redirect
+{{- end }}

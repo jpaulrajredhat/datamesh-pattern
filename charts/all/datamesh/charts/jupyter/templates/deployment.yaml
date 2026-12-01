@@ -2,48 +2,50 @@ apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: jupyter
-  labels:
-    app: jupyter
 spec:
-  replicas: {{ .Values.replicaCount }}
+  replicas: 1
+  strategy:
+    type: Recreate
   selector:
-    matchLabels:
-      app: jupyter
+    matchLabels: {app: jupyter}
   template:
     metadata:
-      labels:
-        app: jupyter
+      labels: {app: jupyter}
     spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile: {type: RuntimeDefault}
       containers:
-      - name: jupyter
-        image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
-        resources:
-          requests:
-            cpu: 1        # requested CPU
-            memory: 2Gi   # requested memory
-          limits:
-            cpu: 2        # hard CPU limit
-            memory: 4Gi   # hard memory limit
-        imagePullPolicy: {{ .Values.image.pullPolicy }}
-        ports:
-        - containerPort: {{ .Values.service.port }}
-        env:
-          # Force Jupyter to use a clean port number
-          - name: PORT
-            value: "8888"
-          - name: JUPYTER_PORT
-            value: "8888"
-          # Optional: put runtime dir on /tmp to avoid PVC perms issues
-          - name: JUPYTER_RUNTIME_DIR
-            value: "/tmp/jupyter-runtime"
-        volumeMounts:
-        - name: jupyter-workspace
-          mountPath: /workspace
+        - name: jupyter
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          command: ["jupyter", "lab"]
+          args:
+            - --ServerApp.ip=0.0.0.0
+            - --ServerApp.port={{ .Values.service.port }}
+            - --ServerApp.open_browser=False
+            - --ServerApp.root_dir=/workspace
+            - --ServerApp.allow_remote_access=True
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: {drop: [ALL]}
+          ports:
+            - containerPort: {{ .Values.service.port }}
+          env:
+            - name: JUPYTER_TOKEN
+              valueFrom:
+                secretKeyRef: {name: datamesh-jupyter, key: token}
+            - {name: HOME, value: /workspace}
+            - {name: JUPYTER_RUNTIME_DIR, value: /tmp/jupyter-runtime}
+            - {name: JUPYTER_CONFIG_DIR, value: /tmp/jupyter-config}
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+          readinessProbe:
+            tcpSocket: {port: {{ .Values.service.port }}}
+            periodSeconds: 10
+          volumeMounts:
+            - {name: workspace, mountPath: /workspace}
       volumes:
-        - name: jupyter-workspace
-          {{- if .Values.pvc.enabled }}
-          persistentVolumeClaim:
-            claimName: "{{ .Values.pvc.name }}"
-          {{- else }}
-          emptyDir: {}
-          {{- end }}
+        - name: workspace
+          persistentVolumeClaim: {claimName: jupyter-workspace-pvc}

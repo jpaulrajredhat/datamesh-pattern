@@ -3,7 +3,7 @@ airflow:
     repository: quay.io/jpaulraj_se_jboss/airflow
     tag: '3.3'
     pullPolicy: IfNotPresent
-  enabled: false
+  enabled: true
 superset:
   image:
     repository: apache/superset
@@ -38,7 +38,7 @@ jupyter:
     repository: quay.io/jpaulraj_se_jboss/jupyter
     tag: '1.6'
     pullPolicy: IfNotPresent
-  enabled: false
+  enabled: true
 marquez:
   image:
     repository: marquezproject/marquez
