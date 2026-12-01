@@ -112,7 +112,9 @@ dbt:
     repository: quay.io/osclimate/osclimate-dbt
     tag: '3.6'
     pullPolicy: IfNotPresent
-  enabled: false
+  enabled: true
+  route:
+    enabled: false
 mlflow:
   image:
     repository: quay.io/jpaulraj_se_jboss/mlflow

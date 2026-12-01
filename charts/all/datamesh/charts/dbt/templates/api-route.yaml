@@ -1,3 +1,4 @@
+{{- if .Values.route.enabled }}
 apiVersion: route.openshift.io/v1
 kind: Route
 metadata:
@@ -5,6 +6,9 @@ metadata:
   labels:
     app: dbt-rest-api
 spec:
+  {{- if .Values.route.host }}
+  host: {{ .Values.route.host | quote }}
+  {{- end }}
   to:
     kind: Service
     name: dbt-rest-api
@@ -13,5 +17,6 @@ spec:
     targetPort: http
   tls:
     termination: edge
-    insecureEdgeTerminationPolicy: Allow
+    insecureEdgeTerminationPolicy: Redirect
   wildcardPolicy: None
+{{- end }}
