@@ -1,160 +1,66 @@
 apiVersion: apps/v1
 kind: Deployment
-metadata:
-  name: airflow
-  labels:
-    app: airflow
-    app.kubernetes.io/part-of: airflow
-    app.kubernetes.io/name: airflow
-    app.kubernetes.io/component: airflow
+metadata: {name: airflow}
 spec:
-  replicas: {{ .Values.replicaCount }}
+  replicas: 1
+  strategy: {type: Recreate}
   selector:
-    matchLabels:
-      app: airflow
+    matchLabels: {app: airflow}
   template:
     metadata:
-      labels:
-        app: airflow
-        app.kubernetes.io/part-of: airflow
-        app.kubernetes.io/name: airflow
-        app.kubernetes.io/component: airflow
+      labels: {app: airflow}
+      annotations:
+        checksum/smoke: {{ include (print $.Template.BasePath "/smoke.yaml") . | sha256sum }}
     spec:
-      #securityContext:
-      #  fsGroup: 1001
       initContainers:
-        - name: init-dags
-          image: quay.io/jpaulraj_se_jboss/minio-oss-mc:v3
-          imagePullPolicy: IfNotPresent
-          command:
-            - /bin/sh
-            - -c
-            - |
-              echo "Waiting for MinIO to be ready..."
-              until mc alias set minio ${MINIO_URL} ${MINIO_ACCESS_KEY} ${MINIO_SECRET_KEY} --insecure; do
-                echo "MinIO not ready, retrying..."
-                sleep 5
-              done
-              echo "Ensuring Airflow bucket exists..."
-              mc mb --ignore-existing --insecure minio/airflow || exit 1
-              echo "Ensuring DAG prefix exists..."
-              if ! mc stat --insecure minio/airflow/dags/.keep >/dev/null 2>&1; then
-                printf '' > /tmp/airflow-dags.keep
-                mc cp --insecure /tmp/airflow-dags.keep minio/airflow/dags/.keep || exit 1
-              fi
-              echo "MinIO ready, syncing DAGs and data..."
-              mc mirror --overwrite --insecure minio/airflow/dags/ /dags || exit 1
-              # chmod -R 755 /dags
-              # chown -R airflow:root /dags
-          env:
-            - name: MINIO_URL
-              valueFrom:
-                secretKeyRef:
-                  name: minio-credentials
-                  key: S3_URL
-            - name: MINIO_ACCESS_KEY
-              valueFrom:
-                secretKeyRef:
-                  name: minio-credentials
-                  key: AWS_ACCESS_KEY_ID
-            - name: MINIO_SECRET_KEY
-              valueFrom:
-                secretKeyRef:
-                  name: minio-credentials
-                  key: AWS_SECRET_ACCESS_KEY
-          volumeMounts:
-            - name: airflow-dags
-              mountPath: /dags
-
+      - name: migrate
+        image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+        command: [bash, -ec]
+        args:
+        - |
+          airflow version
+          python -c 'import airflow.providers.openlineage; import psycopg2'
+          for i in $(seq 1 60); do
+            if airflow db check; then break; fi
+            sleep 5
+          done
+          airflow db migrate
+          if ! airflow users list -o json | python -c 'import json,sys; sys.exit(not any(u["username"]=="airflow-admin" for u in json.load(sys.stdin)))'; then
+            airflow users create --username airflow-admin --password "$ADMIN_PASSWORD" --firstname Airflow --lastname Admin --role Admin --email admin@example.invalid
+          fi
+        env:
+          {{- include "airflow.env" . | nindent 10 }}
+          - name: ADMIN_PASSWORD
+            valueFrom:
+              secretKeyRef: {name: datamesh-airflow, key: admin_password}
+        volumeMounts:
+          {{- include "airflow.mounts" . | nindent 10 }}
       containers:
-        - name: airflow-webserver
-          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
-          imagePullPolicy: "{{ .Values.image.pullPolicy }}"
-          args: ["webserver"]
-          env:
-            {{- range $key, $value := .Values.env }}
-            - name: {{ $key }}
-              value: '{{ $value }}'
-            {{- end }}
-          ports:
-          - containerPort: 8080
-          volumeMounts:
-            - name: airflow-dags
-              mountPath: /opt/airflow/dags
-            - name: airflow-logs
-              mountPath: /opt/airflow/logs
-
-        - name: scheduler
-          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
-          imagePullPolicy: "{{ .Values.image.pullPolicy }}"
-          args: ["bash", "-c", "exec airflow scheduler"]
-          env:
-            {{- range $key, $value := .Values.env }}
-            - name: {{ $key }}
-              value: '{{ $value }}'
-            {{- end }}
-          volumeMounts:
-            - name: airflow-dags
-              mountPath: /opt/airflow/dags
-            - name: airflow-logs
-              mountPath: /opt/airflow/logs
-
-        - name: minio-sync
-          image: quay.io/jpaulraj_se_jboss/minio-oss-mc:v3
-          imagePullPolicy: IfNotPresent
-          command:
-            - /bin/sh
-            - -c
-            - |
-              echo "Waiting for MinIO..."
-              until mc alias set minio ${MINIO_URL} ${MINIO_ACCESS_KEY} ${MINIO_SECRET_KEY} --insecure; do
-                sleep 5
-              done
-              echo "Starting continuous DAG/data sync..."
-              while true; do
-                echo "Syncing DAGs/data..."
-                if ! mc mirror --overwrite --insecure minio/airflow/dags/ /opt/airflow/dags; then
-                  echo "WARNING: DAG sync failed; retrying in 5 seconds" >&2
-                fi
-                #chmod -R 755 /opt/airflow/dags
-                #chmod -R 755 /opt/airflow/dags/data
-                # chown -R airflow:root /opt/airflow/dags
-                sleep 5
-              done
-          env:
-            - name: MINIO_URL
-              valueFrom:
-                secretKeyRef:
-                  name: minio-credentials
-                  key: S3_URL
-            - name: MINIO_ACCESS_KEY
-              valueFrom:
-                secretKeyRef:
-                  name: minio-credentials
-                  key: AWS_ACCESS_KEY_ID
-            - name: MINIO_SECRET_KEY
-              valueFrom:
-                secretKeyRef:
-                  name: minio-credentials
-                  key: AWS_SECRET_ACCESS_KEY
-          volumeMounts:
-            - name: airflow-dags
-              mountPath: /opt/airflow/dags
-          securityContext:
-            allowPrivilegeEscalation: false
-
+      {{- range $name := list "webserver" "scheduler" }}
+      - name: {{ $name }}
+        image: "{{ $.Values.image.repository }}:{{ $.Values.image.tag }}"
+        imagePullPolicy: {{ $.Values.image.pullPolicy }}
+        command: [airflow, {{ $name }}]
+        env:
+          {{- include "airflow.env" $ | nindent 10 }}
+        volumeMounts:
+          {{- include "airflow.mounts" $ | nindent 10 }}
+        {{- if eq $name "webserver" }}
+        ports: [{containerPort: 8080}]
+        readinessProbe:
+          httpGet: {path: /health, port: 8080}
+          initialDelaySeconds: 15
+        {{- end }}
+      {{- end }}
       volumes:
-        - name: airflow-dags
-          {{- if .Values.pvc.dags.enabled }}
-          persistentVolumeClaim:
-            claimName: "{{ .Values.pvc.dags.name }}"
-          {{- else }}
-          emptyDir: {}
-          {{- end }}
-        - name: airflow-logs
-          {{- if .Values.pvc.logs.enabled }}
-          persistentVolumeClaim:
-            claimName: "{{ .Values.pvc.logs.name }}"
-          {{- else }}
-          emptyDir: {}
-          {{- end }}
+      - name: smoke
+        configMap: {name: airflow-lineage-smoke}
+      {{- range $name := list "dags" "logs" }}
+      - name: {{ $name }}
+        {{- $pvc := index $.Values.pvc $name }}
+        {{- if $pvc.enabled }}
+        persistentVolumeClaim: {claimName: {{ $pvc.name }}}
+        {{- else }}
+        emptyDir: {}
+        {{- end }}
+      {{- end }}

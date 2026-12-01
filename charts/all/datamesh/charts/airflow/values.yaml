@@ -1,58 +1,17 @@
 replicaCount: 1
-
 image:
-  repository: osclimate/airflow
-  tag: 2.9.6
+  repository: quay.io/jpaulraj_se_jboss/airflow
+  tag: '3.3'
   pullPolicy: IfNotPresent
-
-env:
-  AIRFLOW__CORE__EXECUTOR: LocalExecutor
-  AIRFLOW__WEBSERVER__SECRET_KEY: airflow
-  AIRFLOW__CORE__SQL_ALCHEMY_CONN: postgresql+psycopg2://airflow:airflow123$@postgres:5432/airflow
-  AIRFLOW_CONN_S3: aws://minioAdmin:minio1234@/?endpoint_url=http:%2F%2Fminio:9000
-  AIRFLOW_CONN_TRINO_CONNECTION: trino://admin:@trino:8080/
-  AIRFLOW__OPENLINEAGE__TRANSPORT: '{"type": "http", "url": "http://marquez:5000", "endpoint": "api/v1/lineage"}'
-  AIRFLOW__OPENLINEAGE__NAMESPACE: airflow-namespace
-  AIRFLOW__OPENLINEAGE__EXECUTION_TIMEOUT: '60'
-  AIRFLOW__OPENLINEAGE__INCLUDE_FULL_TASK_INFO: "True"
-  AIRFLOW__OPENLINEAGE__DEBUG_MODE: "True"
-  AIRFLOW_CONN_POSTGRES_DATABASE_CONN: postgresql://airflow:airflow123$@postgres:5432/airflow
-  AIRFLOW_CONN_DBT_API_CONN: http://dbt-rest-api.datamesh.svc.cluster.local:8000
-  AIRFLOW__SCHEDULER__DAG_DIR_LIST_INTERVAL: '5'
-  AIRFLOW__SCHEDULER__MIN_FILE_PROCESS_INTERVAL: '5'
-  OAUTH_URL: https://sso.apps.ocp.2xn6j.sandbox3050.opentlc.com/realms/sovereign/protocol/openid-connect/token
-  OAUTH_CLIENT_ID: trino
-  OAUTH_CLIENT_SECRET: ZTxYDlGYSomhMeK1MwzyGRWNPtyoMYdk
-  OAUTH_USER_NAME: admin
-  OAUTH_PASSWORD: Redhat2026$
-  TRINO_HOST: trino-datamesh.apps.ocp.2xn6j.sandbox3050.opentlc.com
-  OAUTH_ENABLED: 'true'
-minio:
-  s3Url: "http://minio.datamesh.svc.cluster.local:9000"
-  accessKey: "minioAdmin"
-  secretKey: "minio1234"
-
+postgres:
+  image: registry.redhat.io/rhel9/postgresql-16:1-1754433677
+  storage: 10Gi
+storageClass: gp3-csi
 pvc:
-  dags:
-    enabled: false
-    name: airflow-dags-pvc
-    storage: 1Gi
-    hostPath: /Users/jpaulraj/datamesh-ocplocal/airflow-data/dags
-  logs:
-    enabled: false
-    name: airflow-logs-pvc
-    storage: 1Gi
-    hostPath: /Users/jpaulraj/datamesh-ocplocal/airflow-data/logs
-
-# service:
-#   type: NodePort
-#   nodePort: 30080
-#   port: 8080
-#   targetPort: 8080
-service:
-  type: ClusterIP # ClusterIP for internal access
-  port: 8080
-  targetPort: 8080
-
-pv:
-  enabled: false
+  dags: {enabled: true, name: airflow-dags-pvc, storage: 5Gi}
+  logs: {enabled: true, name: airflow-logs-pvc, storage: 5Gi}
+service: {type: ClusterIP, port: 8080, targetPort: 8080}
+route: {enabled: false}
+lineage:
+  url: http://marquez:5000
+  namespace: datamesh
