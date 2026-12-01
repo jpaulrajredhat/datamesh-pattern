@@ -33,3 +33,17 @@ jq -er '.root_token' "$file" | oc -n "$ns" exec -i openbao-0 -- sh -ec '
   bao auth list
   bao policy list
 '
+# Dedicated short-lived ESO roles, restricted to their own namespaces.
+jq -er '.root_token' "$file" | oc -n "$ns" exec -i openbao-0 -- sh -ec '
+  IFS= read -r BAO_TOKEN
+  export BAO_TOKEN BAO_ADDR=http://127.0.0.1:8200
+  for domain in datamesh keycloak; do
+    bao write "auth/kubernetes/role/$domain-eso" \
+      bound_service_account_names=openbao-reader \
+      bound_service_account_namespaces="$domain" \
+      audience=openbao token_policies="$domain-read" \
+      token_ttl=15m token_max_ttl=30m
+    # Non-sensitive, dedicated test path only; never overwrite application credentials.
+    bao kv put -mount=secret "$domain/smoke-test" status=ok
+  done
+'

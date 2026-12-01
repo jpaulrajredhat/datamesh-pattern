@@ -7,3 +7,4 @@ export TARGET_ORIGIN=${TARGET_ORIGIN:-gitops}
 ./pattern.sh make operator-deploy
 bash scripts/openbao-bootstrap.sh "$file"
 bash scripts/openbao-configure.sh "$file"
+bash scripts/verify-openbao-eso.sh
