@@ -1,39 +1,18 @@
 postgresMarquez:
-  image: postgres
-  tag: 14
-  pullPolicy: Always
-
-  username: postgres
-  password: postgres
+  image: registry.redhat.io/rhel9/postgresql-16
+  tag: 1-1754433677
   port: 5432
-  databases:
-    airflow: { user: airflow, password: airflow }
-    marquez: { user: marquez, password: marquez }
-    example: { user: example, password: example }
-
+  persistence:
+    storageClass: gp3-csi
+    size: 10Gi
 marquez:
   image: marquezproject/marquez
-  tag: latest
-  pullPolicy: Always
+  tag: '0.50.0'
   apiPort: 5000
   adminPort: 5001
-
-# marquezWeb:
-#   image: marquezproject/marquez-web
-#   tag: latest
-#   pullPolicy: Always
-#   port: 3000
-#   nodePort: 32000
 marquezWeb:
   image: marquezproject/marquez-web
-  tag: latest
-  pullPolicy: Always
+  tag: '0.50.0'
   port: 3000
-
-initScripts:
-  initDb: |
-    #!/bin/bash
-    echo "Running init-db script..."
-  waitForIt: |
-    #!/bin/bash
-    echo "Waiting for PostgreSQL..."
+route:
+  enabled: false

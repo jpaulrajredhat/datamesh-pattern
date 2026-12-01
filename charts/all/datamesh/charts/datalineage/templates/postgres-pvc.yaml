@@ -1,0 +1,10 @@
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: marquez-postgres-pvc
+spec:
+  storageClassName: {{ .Values.postgresMarquez.persistence.storageClass | quote }}
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: {{ .Values.postgresMarquez.persistence.size | quote }}

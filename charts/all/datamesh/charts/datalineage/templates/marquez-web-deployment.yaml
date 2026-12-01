@@ -34,3 +34,7 @@ spec:
           value: "3000"
         - name: REACT_APP_ADVANCED_SEARCH
           value: "false"
+        readinessProbe:
+          tcpSocket:
+            port: {{ .Values.marquezWeb.port }}
+          periodSeconds: 10

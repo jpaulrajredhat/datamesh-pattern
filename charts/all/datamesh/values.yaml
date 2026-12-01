@@ -128,6 +128,6 @@ opal:
     opaPort: 8181
     serverUrl: http://opal-server:7002
 datalineage:
-  enabled: false
+  enabled: true
 spark-standalone:
   enabled: false
