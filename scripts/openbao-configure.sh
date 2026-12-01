@@ -13,11 +13,15 @@ done
 jq -er '.root_token' "$file" | oc -n "$ns" exec -i openbao-0 -- sh -ec '
   IFS= read -r BAO_TOKEN
   export BAO_TOKEN BAO_ADDR=http://127.0.0.1:8200
-  # Use CLI detailed listings to validate existing mounts without requiring jq in the server image.
-  if ! bao secrets list | grep -q "^secret/ "; then
-    bao secrets enable -path=secret kv-v2
+  mounts=$(bao secrets list)
+  if ! printf "%s\n" "$mounts" | grep -Eq "^secret/[[:space:]]"; then
+    bao secrets enable -path=secret kv-v2 >&2
   fi
-  bao read -format=json sys/mounts/secret/tune | grep -Eq '"version"[[:space:]]*:[[:space:]]*"2"' || { echo "Existing secret mount is not confirmed KV v2" >&2; exit 1; }
+  bao secrets list -format=json
+' | jq -e ' .["secret/"].type == "kv" and (.["secret/"].options.version | tostring) == "2" ' >/dev/null || { echo "Existing secret mount is not confirmed KV v2" >&2; exit 1; }
+jq -er '.root_token' "$file" | oc -n "$ns" exec -i openbao-0 -- sh -ec '
+  IFS= read -r BAO_TOKEN
+  export BAO_TOKEN BAO_ADDR=http://127.0.0.1:8200
   if ! bao auth list | grep -q "^kubernetes/ "; then
     bao auth enable -path=kubernetes kubernetes
   fi
