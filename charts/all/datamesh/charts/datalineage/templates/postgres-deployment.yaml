@@ -1,0 +1,61 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: postgres-marquez
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: postgres-marquez
+  template:
+    metadata:
+      labels:
+        app: postgres-marquez
+    spec:
+      containers:
+      - name: postgres-marquez
+        image: {{ .Values.postgresMarquez.image }}:{{ .Values.postgresMarquez.tag }}
+        ports:
+        - containerPort: {{ .Values.postgresMarquez.port }}
+        env:
+        - name: POSTGRES_USER
+          value: {{ .Values.postgresMarquez.username }}
+        - name: POSTGRES_PASSWORD
+          value: {{ .Values.postgresMarquez.password }}
+       
+
+        - name: POSTGRESQL_ADMIN_PASSWORD
+          value: {{ .Values.postgresMarquez.username }}
+        - name: POSTGRESQL_DATABASE
+          value: {{ .Values.postgresMarquez.db }}
+        - name: POSTGRESQL_USER
+          value: {{ .Values.postgresMarquez.username }}
+        - name: POSTGRESQL_PASSWORD
+          value: {{ .Values.postgresMarquez.pass }}
+        
+        - name: AIRFLOW_USER
+          value: {{ .Values.postgresMarquez.databases.airflow.user }}
+        - name: AIRFLOW_PASSWORD
+          value: {{ .Values.postgresMarquez.databases.airflow.password }}
+        - name: AIRFLOW_DB
+          value: airflow
+        - name: MARQUEZ_USER
+          value: {{ .Values.postgresMarquez.databases.marquez.user }}
+        - name: MARQUEZ_PASSWORD
+          value: {{ .Values.postgresMarquez.databases.marquez.password }}
+        - name: MARQUEZ_DB
+          value: marquez
+        - name: EXAMPLE_USER
+          value: {{ .Values.postgresMarquez.databases.example.user }}
+        - name: EXAMPLE_PASSWORD
+          value: {{ .Values.postgresMarquez.databases.example.password }}
+        - name: EXAMPLE_DB
+          value: example
+        volumeMounts:
+        - name: init-scripts
+          mountPath: /docker-entrypoint-initdb.d/init-db.sh
+          subPath: init-db.sh
+      volumes:
+      - name: init-scripts
+        configMap:
+          name: init-scripts

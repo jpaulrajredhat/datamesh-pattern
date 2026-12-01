@@ -1,0 +1,92 @@
+{{- if .Values.client.enabled }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "spark-standalone-openshift.fullname" . }}-client
+  labels:
+    {{- include "spark-standalone-openshift.labels" . | nindent 4 }}
+    app.kubernetes.io/component: client
+spec:
+  replicas: {{ .Values.client.replicas }}
+  selector:
+    matchLabels:
+      {{- include "spark-standalone-openshift.selectorLabels" . | nindent 6 }}
+      app.kubernetes.io/component: client
+  template:
+    metadata:
+      labels:
+        {{- include "spark-standalone-openshift.selectorLabels" . | nindent 8 }}
+        app.kubernetes.io/component: client
+    spec:
+      serviceAccountName: {{ include "spark-standalone-openshift.serviceAccountName" . }}
+      {{- with .Values.image.pullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      securityContext:
+        {{- toYaml .Values.openshift.securityContext.pod | nindent 8 }}
+      containers:
+        - name: client
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          command: {{ toJson .Values.client.command }}
+          args: {{ toJson .Values.client.args }}
+          envFrom:
+            - configMapRef:
+                name: {{ include "spark-standalone-openshift.fullname" . }}-env
+          env:
+            - name: HOME
+              value: /tmp/spark
+            - name: IVY_HOME
+              value: /tmp/spark/.ivy2
+            - name: SPARK_MASTER_URL
+              value: {{ default (printf "spark://%s-master:%v" (include "spark-standalone-openshift.fullname" .) .Values.master.service.port) .Values.spark.masterUrl | quote }}
+            - name: SPARK_JOB_FILE
+              value: {{ .Values.spark.jobFile | quote }}
+            - name: SPARK_JOB_RUNNER
+              value: {{ .Values.spark.runnerScript | quote }}
+            - name: SPARK_LOCAL_DIRS
+              value: {{ .Values.sparkConf.SPARK_LOCAL_DIRS | quote }}
+            {{- with .Values.extraEnv }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          securityContext:
+            {{- toYaml .Values.openshift.securityContext.container | nindent 12 }}
+          resources:
+            {{- toYaml .Values.client.resources | nindent 12 }}
+          volumeMounts:
+            - name: spark-job-script
+              mountPath: /opt/spark/jobs
+            - name: spark-job-runner
+              mountPath: /opt/spark/scripts
+            - name: spark-tmp
+              mountPath: /tmp/spark
+            {{- with .Values.extraVolumeMounts }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+      volumes:
+        - name: spark-job-script
+          configMap:
+            name: {{ include "spark-standalone-openshift.fullname" . }}-job-script
+        - name: spark-job-runner
+          configMap:
+            name: {{ include "spark-standalone-openshift.fullname" . }}-job-runner
+            defaultMode: 0755
+        - name: spark-tmp
+          emptyDir: {}
+        {{- with .Values.extraVolumes }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+      {{- with .Values.client.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.client.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.client.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+{{- end }}

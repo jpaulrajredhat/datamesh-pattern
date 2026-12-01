@@ -1,0 +1,67 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: marquez
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: marquez
+  template:
+    metadata:
+      labels:
+        app: marquez
+    spec:
+      containers:
+      - name: marquez
+        image: {{ .Values.marquez.image }}:{{ .Values.marquez.tag }}
+        ports:
+        - containerPort: {{ .Values.marquez.apiPort }}
+        - containerPort: {{ .Values.marquez.adminPort }}
+       
+        env:
+        - name: MARQUEZ_DB_HOST
+          value: postgres-marquez
+        - name: MARQUEZ_DB_PORT
+          value: "{{ .Values.postgresMarquez.port }}"
+        - name: MARQUEZ_DB_USER
+          value: {{ .Values.postgresMarquez.databases.marquez.user }}
+        - name: MARQUEZ_DB_PASSWORD
+          value: {{ .Values.postgresMarquez.databases.marquez.password }}
+        - name: MARQUEZ_DB_NAME
+          value: marquez
+        - name: AIRFLOW_USER
+          value: airflow
+        - name: AIRFLOW_PASSWORD
+          value: airflow
+        - name: AIRFLOW_DB
+          value: airflow
+        - name: MARQUEZ_CONFIG
+          value: /usr/src/app/config.yml
+        - name: MARQUEZ_PORT
+          value: "{{ .Values.marquez.apiPort }}"
+        - name: MARQUEZ_ADMIN_PORT
+          value: "{{ .Values.marquez.adminPort }}"
+        - name: MARQUEZ_DB_DRIVER
+          value: "org.postgresql.Driver"
+        - name: MARQUEZ_DB_URL
+          value: "jdbc:postgresql://postgres-marquez:5432/marquez"
+        - name: POSTGRES_HOST
+          value: postgres-marquez
+        - name: POSTGRES_PORT
+          value: "{{ .Values.postgresMarquez.port }}"
+        - name: POSTGRES_DB
+          value: marquez
+        - name: POSTGRES_USER
+          value: marquez
+        - name: POSTGRES_PASSWORD
+          value: marquez
+
+        volumeMounts:
+        - name: wait-for-it
+          mountPath: /usr/src/app/config.yml
+          subPath: config.yml
+      volumes:
+      - name: wait-for-it
+        configMap:
+          name: init-scripts

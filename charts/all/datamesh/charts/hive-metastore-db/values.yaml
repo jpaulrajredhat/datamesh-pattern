@@ -1,0 +1,9 @@
+image:
+  repository: postgres
+  tag: '14'
+  pullPolicy: IfNotPresent
+postgres:
+  db: hivemetadb
+persistence:
+  enabled: false
+  size: 1Gi

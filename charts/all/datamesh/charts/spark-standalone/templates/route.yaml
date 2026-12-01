@@ -1,0 +1,17 @@
+{{- if .Values.openshift.route.enabled }}
+apiVersion: route.openshift.io/v1
+kind: Route
+metadata:
+  name: {{ include "spark-standalone-openshift.fullname" . }}-master-ui
+  labels:
+    {{- include "spark-standalone-openshift.labels" . | nindent 4 }}
+spec:
+  to:
+    kind: Service
+    name: {{ include "spark-standalone-openshift.fullname" . }}-master
+  port:
+    targetPort: webui
+  tls:
+    termination: edge
+    insecureEdgeTerminationPolicy: Allow
+{{- end }}

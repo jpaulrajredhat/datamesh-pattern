@@ -1,0 +1,49 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: jupyter
+  labels:
+    app: jupyter
+spec:
+  replicas: {{ .Values.replicaCount }}
+  selector:
+    matchLabels:
+      app: jupyter
+  template:
+    metadata:
+      labels:
+        app: jupyter
+    spec:
+      containers:
+      - name: jupyter
+        image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+        resources:
+          requests:
+            cpu: 1        # requested CPU
+            memory: 2Gi   # requested memory
+          limits:
+            cpu: 2        # hard CPU limit
+            memory: 4Gi   # hard memory limit
+        imagePullPolicy: {{ .Values.image.pullPolicy }}
+        ports:
+        - containerPort: {{ .Values.service.port }}
+        env:
+          # Force Jupyter to use a clean port number
+          - name: PORT
+            value: "8888"
+          - name: JUPYTER_PORT
+            value: "8888"
+          # Optional: put runtime dir on /tmp to avoid PVC perms issues
+          - name: JUPYTER_RUNTIME_DIR
+            value: "/tmp/jupyter-runtime"
+        volumeMounts:
+        - name: jupyter-workspace
+          mountPath: /workspace
+      volumes:
+        - name: jupyter-workspace
+          {{- if .Values.pvc.enabled }}
+          persistentVolumeClaim:
+            claimName: "{{ .Values.pvc.name }}"
+          {{- else }}
+          emptyDir: {}
+          {{- end }}

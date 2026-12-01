@@ -1,0 +1,14 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: marquez
+spec:
+  selector:
+    app: marquez
+  ports:
+  - name: api-port
+    port: {{ .Values.marquez.apiPort }}
+    targetPort: {{ .Values.marquez.apiPort }}
+  - name: admin-port
+    port: {{ .Values.marquez.adminPort }}
+    targetPort: {{ .Values.marquez.adminPort }}

@@ -1,0 +1,29 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: dbt-rest-api
+  labels:
+    app: dbt-rest-api
+spec:
+  replicas: {{ .Values.replicaCount }}
+  selector:
+    matchLabels:
+      app: dbt-rest-api
+  template:
+    metadata:
+      labels:
+        app: dbt-rest-api
+    spec:
+      containers:
+        - name: dbt-rest-api
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          ports:
+            - containerPort: {{ .Values.service.targetPort }}
+          env:
+            - name: DBT_PROJECT_DIR
+              value: {{ .Values.env.DBT_PROJECT_DIR | quote }}
+            - name: DBT_PROFILES_DIR
+              value: {{ .Values.env.DBT_PROFILES_DIR | quote }}
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}

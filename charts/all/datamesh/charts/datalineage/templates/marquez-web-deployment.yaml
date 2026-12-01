@@ -1,0 +1,36 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: marquez-web
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: marquez-web
+  template:
+    metadata:
+      labels:
+        app: marquez-web
+    spec:
+      containers:
+      - name: marquez-web
+        image: {{ .Values.marquezWeb.image }}:{{ .Values.marquezWeb.tag }}
+        ports:
+        - containerPort: {{ .Values.marquezWeb.port }}
+        env:
+        - name: MARQUEZ_HOST
+          value: marquez
+        - name: MARQUEZ_PORT
+          value: "{{ .Values.marquez.apiPort }}"
+        - name: MARQUEZ_BASE_URL
+          value: http://marquez:{{ .Values.marquez.apiPort }}
+        - name: MARQUEZ_ADMIN_PORT
+          value: "{{ .Values.marquez.adminPort }}"
+        - name: POSTGRES_PORT
+          value: "{{ .Values.postgresMarquez.port }}"
+        - name: POSTGRES_HOST
+          value: postgres-marquez
+        - name: WEB_PORT
+          value: "3000"
+        - name: REACT_APP_ADVANCED_SEARCH
+          value: "false"

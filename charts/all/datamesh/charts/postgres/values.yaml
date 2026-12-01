@@ -1,0 +1,9 @@
+image:
+  repository: bitnami/postgresql
+  tag: 15
+  pullPolicy: IfNotPresent
+postgres:
+  db: airflow
+  port: 5432
+pv:
+  enabled: false

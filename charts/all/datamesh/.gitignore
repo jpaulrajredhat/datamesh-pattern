@@ -1,0 +1,28 @@
+datamesh-chart/charts/*.tgz
+# Ignore packaged charts
+charts/*.tgz
+
+# Ignore Helm dependency lock file (optional, can keep if needed)
+charts/Chart.lock
+
+# Ignore local values override files
+values.local.yaml
+*.local.yaml
+
+# OS generated files
+.DS_Store
+Thumbs.db
+
+# Editor files
+*.swp
+*.swo
+*.idea/
+*.vscode/
+
+# Backup files
+*~
+*.bak
+
+# Logs and temp files
+*.log
+tmp/

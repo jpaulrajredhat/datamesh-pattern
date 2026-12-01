@@ -1,0 +1,5 @@
+apiVersion: v2
+name: opal
+version: 0.1.0
+type: application
+description: OPAL server and client with embedded OPA for Trino authorization

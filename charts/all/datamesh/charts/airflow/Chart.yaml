@@ -1,0 +1,6 @@
+apiVersion: v2
+name: airflow
+description: Airflow Deployment with hostPath PV/PVC for CRC
+type: application
+version: 0.1.0
+appVersion: "2.9.3"

@@ -1,0 +1,6 @@
+apiVersion: v2
+name: spark-standalone
+description: Standalone Apache Spark cluster and client deployment for OpenShift
+version: 0.1.0
+appVersion: "3.5.1"
+type: application

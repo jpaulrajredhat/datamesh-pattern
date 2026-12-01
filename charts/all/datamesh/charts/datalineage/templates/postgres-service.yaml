@@ -1,0 +1,10 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres-marquez
+spec:
+  ports:
+  - port: {{ .Values.postgresMarquez.port }}
+    targetPort: {{ .Values.postgresMarquez.port }}
+  selector:
+    app: postgres-marquez

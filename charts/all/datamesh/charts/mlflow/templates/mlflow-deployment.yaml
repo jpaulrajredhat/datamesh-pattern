@@ -1,0 +1,45 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mlflow
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: mlflow
+  template:
+    metadata:
+      labels:
+        app: mlflow
+    spec:
+      containers:
+      - name: mlflow
+        image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+        env:
+        - name: MLFLOW_S3_ENDPOINT_URL
+          value: http://minio.datamesh.svc.cluster.local:9000
+        - name: AWS_ACCESS_KEY_ID
+          value: minioAdmin
+        - name: AWS_SECRET_ACCESS_KEY
+          value: minio1234
+        - name: MLFLOW_TRACKING_URI
+          value: "https://mlflow-datamesh.apps.cluster-mst48.mst48.sandbox3159.opentlc.com"
+        - name: MLFLOW_TRACKING_INSECURE_TLS
+          value: "true"
+        command: ["mlflow"]
+        args:
+        - "server"
+        - "--host"
+        - "0.0.0.0"
+        - "--port"
+        - "5000"
+        - "--backend-store-uri"
+        - "postgresql://mlflow:mlflow_pass@mlflow-postgres:5432/mlflow_db"
+        - "--default-artifact-root"
+        - "s3://mlflow-artifacts"
+        - --allowed-hosts
+        - "*"
+        - --cors-allowed-origins
+        - "*"
+        ports:
+        - containerPort: {{ .Values.service.port }}

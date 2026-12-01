@@ -1,0 +1,33 @@
+replicaCount: 1
+image:
+  repository: osclimate/minio
+  tag: 1.0
+  pullPolicy: IfNotPresent
+service:
+  type: ClusterIP
+  ports:
+    api: 9000
+    console: 9001
+buckets:
+- mortgage
+- marquez
+- audit
+- pcaf
+- mlflow-artifacts
+- airflow
+- spark-eventlogs
+prefixes:
+- mortgage/raw-data
+- mortgage/processed-data
+- airflow/dags
+- spark-eventlogs/spark-events
+persistence:
+  enabled: false
+  pvc: false
+  size: 5Gi
+  path: /Users/jpaulraj/datamesh-ocplocal/minio-data
+  accessModes:
+  - ReadWriteOnce
+  mountPath: /data
+route:
+  enabled: false

@@ -1,0 +1,146 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .Release.Name }}-hive-metastore
+  labels:
+    app: hive-metastore
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: hive-metastore
+  template:
+    metadata:
+      labels:
+        app: hive-metastore
+    spec:
+      volumes:
+      - name: hadoop-config
+        emptyDir: {}
+      - name: hive-config
+        emptyDir: {}
+      - name: log4j-config
+        configMap:
+          name: hive-metastore-logging
+      # ===== Init container to wait for Postgres =====
+      initContainers:
+        - name: wait-for-db
+          image: busybox:1.36
+          command:
+            - sh
+            - -c
+            - |
+              echo "Waiting for Postgres at hive-metastore-db:5432..."
+              until nc -z -v -w30 hive-metastore-db 5432; do
+                echo "Postgres is unavailable - sleeping"
+                sleep 5
+              done
+              echo "Postgres is up - continuing"
+        # Wait for the MinIO bucket created by the MinIO startup sidecar.
+        # This prevents Hive from starting before S3 warehouse initialization.
+        - name: wait-for-minio-mortgage
+          image: quay.io/jpaulraj_se_jboss/minio-oss-mc:v3
+          imagePullPolicy: IfNotPresent
+          command:
+            - /bin/sh
+            - -ec
+            - |
+              echo "Waiting for MinIO mortgage bucket..."
+              until mc alias set local "$MINIO_URL" "$MINIO_ACCESS_KEY" "$MINIO_SECRET_KEY" --insecure \
+                && mc stat --insecure local/mortgage >/dev/null 2>&1; do
+                echo "MinIO mortgage bucket not ready; retrying..."
+                sleep 5
+              done
+              echo "MinIO mortgage bucket is ready."
+          env:
+            - name: MINIO_URL
+              valueFrom:
+                secretKeyRef:
+                  name: minio-credentials
+                  key: S3_URL
+            - name: MINIO_ACCESS_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: minio-credentials
+                  key: AWS_ACCESS_KEY_ID
+            - name: MINIO_SECRET_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: minio-credentials
+                  key: AWS_SECRET_ACCESS_KEY
+      containers:
+      - name: hive-metastore
+        image: {{ .Values.image.repository }}:{{ .Values.image.tag }}
+        imagePullPolicy: {{ .Values.image.pullPolicy }}
+        env:
+        - name: S3_ENDPOINT_URL
+          value: 'http://minio:9000'
+        - name: S3_PREFIX
+          value: data
+        - name: S3_BUCKET
+          value: mortgage
+        - name: AWS_ACCESS_KEY_ID
+          valueFrom:
+            secretKeyRef:
+              name: minio-credentials
+              key: AWS_ACCESS_KEY_ID
+        - name: AWS_SECRET_ACCESS_KEY
+          valueFrom:
+            secretKeyRef:
+              name: minio-credentials
+              key: AWS_SECRET_ACCESS_KEY
+        - name: DATABASE_HOST
+          value: "hive-metastore-db.datamesh.svc.cluster.local"
+        - name: DATABASE_DB
+          valueFrom:
+            secretKeyRef:
+              name: datamesh-hive-db
+              key: dbname
+        - name: DATABASE_PORT
+          value: "5432"
+        - name: DATABASE_USER
+          valueFrom:
+            secretKeyRef:
+              name: datamesh-hive-db
+              key: user
+        - name: DATABASE_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: datamesh-hive-db
+              key: password
+
+        - name: POSTGRES_DB
+
+          valueFrom:
+
+            secretKeyRef:
+
+              name: datamesh-hive-db
+
+              key: dbname
+        - name: POSTGRES_HOST
+          value: hive-metastore-db
+        - name: POSTGRES_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: datamesh-hive-db
+              key: password
+        - name: POSTGRES_PORT
+          value: "5432"
+        - name: POSTGRES_USER
+          valueFrom:
+            secretKeyRef:
+              name: datamesh-hive-db
+              key: user
+
+        ports:
+        - name: thrift
+          containerPort: 9083
+        volumeMounts:
+        - name: hadoop-config
+          mountPath: /opt/hadoop/etc/hadoop
+        - name: hive-config
+          mountPath: /opt/hive-metastore/conf
+        - name: log4j-config
+          mountPath: /opt/hive-metastore/conf/metastore-log4j2.properties
+          subPath: metastore-log4j2.properties

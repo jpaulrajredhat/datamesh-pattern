@@ -1,0 +1,19 @@
+postgres:
+  enabled: true
+  postgresqlUsername: mlflow
+  postgresqlPassword: mlflow_pass
+  postgresqlDatabase: mlflow_db
+  service:
+    port: 5432
+
+image:
+  repository: cr.flyte.org/mlflow/mlflow
+  tag: 2.7.0
+service:
+  type: ClusterIP
+  port: 5000
+env:
+  MLFLOW_TRACKING_URI: postgresql://mlflow:mlflow_pass@mlflow-postgres:5432/mlflow_db
+  MLFLOW_ARTIFACT_URI: s3://mlflow-artifacts
+  AWS_ACCESS_KEY_ID: minioAdmin
+  AWS_SECRET_ACCESS_KEY: minio1234

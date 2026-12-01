@@ -1,0 +1,42 @@
+dependencies:
+- name: postgres
+  repository: file://charts/postgres
+  version: 0.1.0
+- name: hive-metastore-db
+  repository: file://charts/hive-metastore-db
+  version: 0.1.0
+- name: airflow
+  repository: file://charts/airflow
+  version: 0.1.0
+- name: minio
+  repository: file://charts/minio
+  version: 0.1.0
+- name: jupyter
+  repository: file://charts/jupyter
+  version: 0.1.0
+- name: datalineage
+  repository: file://charts/datalineage
+  version: 0.1.0
+- name: superset
+  repository: file://charts/superset
+  version: 0.1.0
+- name: hive-metastore
+  repository: file://charts/hive-metastore
+  version: 0.1.0
+- name: trino-cluster
+  repository: file://charts/trino-cluster
+  version: 0.1.0
+- name: dbt
+  repository: file://charts/dbt
+  version: 0.1.0
+- name: mlflow
+  repository: file://charts/mlflow
+  version: 0.1.0
+- name: spark-standalone
+  repository: file://charts/spark-standalone
+  version: 0.1.0
+- name: opal
+  repository: file://charts/opal
+  version: 0.1.0
+digest: sha256:5a0cdff759fdc56ff32e7256dd64bced2ad7ba5211cf1ff2820f49e89f5becbd
+generated: "2026-10-22T13:53:18.108875-05:00"
