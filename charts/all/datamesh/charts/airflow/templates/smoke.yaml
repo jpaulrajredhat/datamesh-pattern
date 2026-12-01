@@ -1,0 +1,10 @@
+apiVersion: v1
+kind: ConfigMap
+metadata: {name: airflow-lineage-smoke}
+data:
+  lineage_smoke.py: |
+    from datetime import datetime, timezone
+    from airflow import DAG
+    from airflow.operators.empty import EmptyOperator
+    with DAG("datamesh_lineage_smoke", start_date=datetime(2025, 1, 1, tzinfo=timezone.utc), schedule=None, catchup=False) as dag:
+        EmptyOperator(task_id="lineage_smoke")
