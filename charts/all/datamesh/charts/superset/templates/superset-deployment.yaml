@@ -1,58 +1,53 @@
 apiVersion: apps/v1
 kind: Deployment
-metadata:
-  name: superset
-  labels:
-    app: superset
-    app.kubernetes.io/name: frontend
-    app.kubernetes.io/part-of: superset
-    app.kubernetes.io/component: frontend
+metadata: {name: superset}
 spec:
   replicas: 1
+  strategy: {type: Recreate}
   selector:
-    matchLabels:
-      app: superset
+    matchLabels: {app: superset}
   template:
     metadata:
-      labels:
-        app: superset
-        app.kubernetes.io/name: frontend
-        app.kubernetes.io/part-of: superset
-        app.kubernetes.io/component: frontend
+      labels: {app: superset}
+      annotations:
+        checksum/config: {{ include (print $.Template.BasePath "/configmap.yaml") . | sha256sum }}
     spec:
+      automountServiceAccountToken: false
       containers:
-        - name: superset
-          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}" 
-          command: ["/bin/sh", "-c"]
-          args:
-            - |
-              pip install "trino[sqlalchemy]" && \
-              superset db upgrade && \
-              superset fab create-admin \
-                --username {{ .Values.user.adminUser }} \
-                --firstname {{ .Values.user.adminFirstName }} \
-                --lastname {{ .Values.user.adminLastName }} \
-                --email {{ .Values.user.adminEmail }} \
-                --password {{ .Values.user.adminPassword }} && \
-              superset init && \
-              superset run -h 0.0.0.0 -p {{ .Values.service.port }} --with-threads --reload
-          ports:
-            - containerPort: {{ .Values.service.port }}
-          env:
-            - name: SUPERSET_ENV
-              value: production
-            - name: SUPERSET_LOAD_EXAMPLES
-              value: "no"
-            - name: SUPERSET_SECRET_KEY
-              value: {{ .Values.user.secretKey }}
-            - name: ADMIN_USERNAME
-              value: {{ .Values.user.adminUser }}
-            - name: ADMIN_PASSWORD
-              value: {{ .Values.user.adminPassword }}
-            - name: ADMIN_FIRST_NAME
-              value: {{ .Values.user.adminFirstName }}
-            - name: ADMIN_LAST_NAME
-              value: {{ .Values.user.adminLastName }}
-            - name: ADMIN_EMAIL
-              value: {{ .Values.user.adminEmail }}
-          imagePullPolicy: IfNotPresent
+      - name: superset
+        image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+        imagePullPolicy: {{ .Values.image.pullPolicy }}
+        securityContext:
+          runAsNonRoot: true
+          allowPrivilegeEscalation: false
+          capabilities: {drop: [ALL]}
+        command: [/bin/sh, /opt/datamesh-superset/start.sh]
+        ports: [{containerPort: {{ .Values.service.port }}}]
+        env:
+        - {name: HOME, value: /tmp/superset-home}
+        - {name: SUPERSET_HOME, value: /tmp/superset-home}
+        - {name: SUPERSET_CONFIG_PATH, value: /opt/datamesh-superset/superset_config.py}
+        - {name: SUPERSET_LOAD_EXAMPLES, value: "no"}
+        - {name: DB_USER, value: {{ .Values.supersetpostgres.user | quote }}}
+        - {name: DB_NAME, value: {{ .Values.supersetpostgres.db | quote }}}
+        - {name: ADMIN_USERNAME, value: {{ .Values.user.adminUser | quote }}}
+        - {name: ADMIN_EMAIL, value: {{ .Values.user.adminEmail | quote }}}
+        - {name: ADMIN_FIRST_NAME, value: {{ .Values.user.adminFirstName | quote }}}
+        - {name: ADMIN_LAST_NAME, value: {{ .Values.user.adminLastName | quote }}}
+        {{- range $env, $key := dict "DB_PASSWORD" "password" "SUPERSET_SECRET_KEY" "secret_key" "ADMIN_PASSWORD" "admin_password" }}
+        - name: {{ $env }}
+          valueFrom:
+            secretKeyRef: {name: datamesh-superset, key: {{ $key }}}
+        {{- end }}
+        startupProbe:
+          httpGet: {path: /health, port: {{ .Values.service.port }}}
+          periodSeconds: 10
+          failureThreshold: 90
+        readinessProbe:
+          httpGet: {path: /health, port: {{ .Values.service.port }}}
+          periodSeconds: 10
+        volumeMounts:
+        - {name: config, mountPath: /opt/datamesh-superset, readOnly: true}
+      volumes:
+      - name: config
+        configMap: {name: superset-config}
