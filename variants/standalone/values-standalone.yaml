@@ -6,6 +6,8 @@ clusterGroup:
       operatorGroup: true
       targetNamespaces: []
     external-secrets: null
+    datamesh: null
+    keycloak: null
   subscriptions:
     eso:
       name: openshift-external-secrets-operator
@@ -27,3 +29,13 @@ clusterGroup:
       argoProject: hub
       chart: openshift-external-secrets
       chartVersion: 0.0.*
+    datamesh-secrets:
+      name: datamesh-secrets
+      namespace: datamesh
+      argoProject: hub
+      path: charts/all/openbao-config
+    keycloak-secrets:
+      name: keycloak-secrets
+      namespace: keycloak
+      argoProject: hub
+      path: charts/all/openbao-config
