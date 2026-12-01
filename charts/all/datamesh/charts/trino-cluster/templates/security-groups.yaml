@@ -1,0 +1,11 @@
+{{- if .Values.keycloak.enabled }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: trino-security-groups
+data:
+  groups.txt: |
+    {{- range $group, $users := .Values.securityGroups }}
+    {{ $group }}:{{ join "," $users }}
+    {{- end }}
+{{- end }}

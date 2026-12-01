@@ -16,10 +16,21 @@ trino-cluster:
     tag: '474'
     pullPolicy: IfNotPresent
   keycloak:
-    enabled: false
+    enabled: true
+    issuer: https://sso.apps.ocp.7mwmt.sandbox5169.opentlc.com/realms/data-product-hub
   enabled: true
   route:
-    enabled: false
+    enabled: true
+    host: trino.apps.ocp.7mwmt.sandbox5169.opentlc.com
+  securityGroups:
+    "/datamesh-admin":
+    - "mesh-admin"
+    "/mortgage":
+    - "mortgage-userD"
+    "/fraud/US":
+    - "fraud-us-user"
+    "/fraud/EU":
+    - "fraud-eu-user"
   worker:
     replicas: 1
 jupyter:
@@ -108,7 +119,7 @@ opal:
   enabled: true
   policyRepo:
     url: https://github.com/jpaulrajredhat/opa-policies.git
-    branch: main
+    branch: feature/datamesh-security
   server:
     image: permitio/opal-server:latest
     port: 7002

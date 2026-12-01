@@ -14,6 +14,8 @@ spec:
       app: trino
   template:
     metadata:
+      annotations:
+        checksum/security-config: {{ include (print $.Template.BasePath "/configmap-keycloak-config.yaml") . | sha256sum }}
       labels:
         app: trino
         app.kubernetes.io/part-of: trino
@@ -52,8 +54,11 @@ spec:
             value: '{{ $value }}'
           {{- end }}
           {{- if .Values.keycloak.enabled }}
-          - name: JAVA_TOOL_OPTIONS
-            value: "-Djavax.net.ssl.trustStore=/etc/trino/truststore/keycloak-truststore.jks -Djavax.net.ssl.trustStorePassword=changeit"
+          - name: TRINO_OAUTH_CLIENT_SECRET
+            valueFrom:
+              secretKeyRef:
+                name: datamesh-trino-oauth2
+                key: client-secret
             {{- end }}
         resources:
           {{- toYaml .Values.coordinator.resources | nindent 10 }}
@@ -65,8 +70,8 @@ spec:
           - name: trino-data
             mountPath: /data/trino
           {{- if .Values.keycloak.enabled }}
-          - name: trino-truststore
-            mountPath: /etc/trino/truststore
+          - name: trino-groups
+            mountPath: /etc/trino/groups
             readOnly: true
           {{- end }}
       volumes:
@@ -87,6 +92,8 @@ spec:
           {{- if .Values.keycloak.enabled }}
               - key: access-control.properties
                 path: access-control.properties
+              - key: group-provider.properties
+                path: group-provider.properties
           {{- end }}
         - name: catalog-iceberg
           configMap:
@@ -94,7 +101,7 @@ spec:
         - name: trino-data
           emptyDir: {}
         {{- if .Values.keycloak.enabled }}
-        - name: trino-truststore
-          secret:
-            secretName: trino-truststore
+        - name: trino-groups
+          configMap:
+            name: trino-security-groups
         {{- end }}
