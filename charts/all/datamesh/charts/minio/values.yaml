@@ -30,4 +30,5 @@ persistence:
   - ReadWriteOnce
   mountPath: /data
 route:
-  enabled: false
+  consoleEnabled: false
+  apiEnabled: false

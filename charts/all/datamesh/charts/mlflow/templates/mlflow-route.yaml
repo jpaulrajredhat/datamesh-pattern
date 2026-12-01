@@ -1,13 +1,13 @@
+{{- if .Values.route.enabled }}
+{{- if not .Values.route.authenticationConfigured }}
+{{- fail "MLflow Route requires an authenticated gateway; do not expose the raw tracking server" }}
+{{- end }}
 apiVersion: route.openshift.io/v1
 kind: Route
-metadata:
-  name: mlflow
+metadata: {name: mlflow}
 spec:
-  to:
-    kind: Service
-    name: mlflow
-  port:
-    targetPort: 5000
-  tls:
-    termination: edge
-    insecureEdgeTerminationPolicy: Allow
+  host: {{ required "MLflow route host required" .Values.route.host | quote }}
+  to: {kind: Service, name: mlflow-auth-proxy}
+  port: {targetPort: http}
+  tls: {termination: edge, insecureEdgeTerminationPolicy: Redirect}
+{{- end }}

@@ -1,19 +1,14 @@
-postgres:
-  enabled: true
-  postgresqlUsername: mlflow
-  postgresqlPassword: mlflow_pass
-  postgresqlDatabase: mlflow_db
-  service:
-    port: 5432
-
 image:
-  repository: cr.flyte.org/mlflow/mlflow
-  tag: 2.7.0
+  repository: quay.io/jpaulraj_se_jboss/mlflow
+  tag: '1.0'
+  pullPolicy: IfNotPresent
+postgres:
+  image: registry.redhat.io/rhel9/postgresql-16:1-1754433677
+  storage: 10Gi
+  storageClass: gp3-csi
 service:
-  type: ClusterIP
   port: 5000
-env:
-  MLFLOW_TRACKING_URI: postgresql://mlflow:mlflow_pass@mlflow-postgres:5432/mlflow_db
-  MLFLOW_ARTIFACT_URI: s3://mlflow-artifacts
-  AWS_ACCESS_KEY_ID: minioAdmin
-  AWS_SECRET_ACCESS_KEY: minio1234
+route:
+  enabled: false
+  host: ''
+  authenticationConfigured: false

@@ -1,36 +1,44 @@
 apiVersion: v1
-kind: Service
-metadata:
-  name: mlflow-postgres
+kind: PersistentVolumeClaim
+metadata: {name: mlflow-postgres}
 spec:
-  ports:
-    - port: {{ .Values.postgres.service.port }}
-  selector:
-    app: mlflow-postgres
+  accessModes: [ReadWriteOnce]
+  storageClassName: {{ .Values.postgres.storageClass }}
+  resources:
+    requests: {storage: {{ .Values.postgres.storage }}}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: mlflow-postgres}
+spec:
+  selector: {app: mlflow-postgres}
+  ports: [{port: 5432, targetPort: 5432}]
 ---
 apiVersion: apps/v1
 kind: Deployment
-metadata:
-  name: mlflow-postgres
+metadata: {name: mlflow-postgres}
 spec:
   replicas: 1
+  strategy: {type: Recreate}
   selector:
-    matchLabels:
-      app: mlflow-postgres
+    matchLabels: {app: mlflow-postgres}
   template:
     metadata:
-      labels:
-        app: mlflow-postgres
+      labels: {app: mlflow-postgres}
     spec:
       containers:
-        - name: postgres
-          image: postgres:15
-          env:
-            - name: POSTGRES_USER
-              value: "{{ .Values.postgres.postgresqlUsername }}"
-            - name: POSTGRES_PASSWORD
-              value: "{{ .Values.postgres.postgresqlPassword }}"
-            - name: POSTGRES_DB
-              value: "{{ .Values.postgres.postgresqlDatabase }}"
-          ports:
-            - containerPort: 5432
+      - name: postgres
+        image: {{ .Values.postgres.image | quote }}
+        env:
+        - {name: POSTGRESQL_USER, value: mlflow}
+        - {name: POSTGRESQL_DATABASE, value: mlflow}
+        - name: POSTGRESQL_PASSWORD
+          valueFrom:
+            secretKeyRef: {name: datamesh-mlflow, key: password}
+        ports: [{containerPort: 5432}]
+        readinessProbe:
+          exec: {command: [pg_isready, -U, mlflow, -d, mlflow]}
+        volumeMounts: [{name: data, mountPath: /var/lib/pgsql/data}]
+      volumes:
+      - name: data
+        persistentVolumeClaim: {claimName: mlflow-postgres}
