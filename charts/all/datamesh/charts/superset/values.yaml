@@ -24,3 +24,8 @@ route:
   enabled: true
   host: ""
 installMissingDrivers: true
+
+sso:
+  enabled: false
+  issuer: https://sso.apps.ocp.7mwmt.sandbox5169.opentlc.com/realms/data-product-hub
+  clientId: superset
