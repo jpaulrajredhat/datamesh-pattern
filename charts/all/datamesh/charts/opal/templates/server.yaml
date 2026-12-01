@@ -10,11 +10,25 @@ spec:
     metadata:
       labels: {app: opal-server}
     spec:
+      volumes:
+        - name: opal-home
+          emptyDir: {}
+        - name: opal-jwks
+          emptyDir: {}
       containers:
         - name: opal-server
           image: {{ .Values.server.image | quote }}
           imagePullPolicy: IfNotPresent
+          volumeMounts:
+            - name: opal-home
+              mountPath: /tmp/opal-home
+            - name: opal-jwks
+              mountPath: /opal/jwks_dir
           env:
+            - name: HOME
+              value: /tmp/opal-home
+            - name: XDG_RUNTIME_DIR
+              value: /tmp/opal-home
             - name: OPAL_POLICY_REPO_URL
               value: {{ .Values.policyRepo.url | quote }}
             - name: OPAL_POLICY_REPO_MAIN_BRANCH
