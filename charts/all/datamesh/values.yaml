@@ -11,9 +11,14 @@ superset:
     repository: quay.io/osclimate/superset
     tag: latest
     pullPolicy: IfNotPresent
+  sso:
+    enabled: true
+    issuer: https://sso.apps.ocp.7mwmt.sandbox5169.opentlc.com/realms/data-product-hub
+    clientId: superset
   enabled: true
   route:
     enabled: true
+
 trino-cluster:
   image:
     repository: trinodb/trino

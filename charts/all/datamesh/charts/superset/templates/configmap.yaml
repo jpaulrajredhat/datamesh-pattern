@@ -13,11 +13,56 @@ data:
     SESSION_COOKIE_SECURE = True
     SESSION_COOKIE_HTTPONLY = True
     SESSION_COOKIE_SAMESITE = "Lax"
+    {{- if .Values.sso.enabled }}
+    from flask_appbuilder.security.manager import AUTH_OAUTH
+    from superset.security import SupersetSecurityManager
+    AUTH_TYPE = AUTH_OAUTH
+    AUTH_USER_REGISTRATION = True
+    AUTH_USER_REGISTRATION_ROLE = "Public"
+    AUTH_ROLES_SYNC_AT_LOGIN = True
+    AUTH_ROLES_MAPPING = {
+        "/datamesh-admin": ["Admin"],
+        "/mortgage": ["Gamma"],
+        "/fraud/US": ["Gamma"],
+        "/fraud/EU": ["Gamma"],
+        "/fraud/APAC": ["Gamma"],
+    }
+    OAUTH_PROVIDERS = [{
+        "name": "keycloak", "icon": "fa-key", "token_key": "access_token",
+        "remote_app": {
+            "client_id": {{ .Values.sso.clientId | quote }},
+            "client_secret": os.environ["SUPERSET_OAUTH_CLIENT_SECRET"],
+            "server_metadata_url": {{ printf "%s/.well-known/openid-configuration" .Values.sso.issuer | quote }},
+            "api_base_url": {{ printf "%s/protocol/openid-connect/" .Values.sso.issuer | quote }},
+            "client_kwargs": {"scope": "openid profile email"},
+        },
+    }]
+    class DatameshSecurityManager(SupersetSecurityManager):
+        def oauth_user_info(self, provider, response=None):
+            if provider != "keycloak":
+                return {}
+            remote = self.appbuilder.sm.oauth_remotes[provider]
+            result = remote.get("userinfo")
+            result.raise_for_status()
+            info = result.json()
+            groups = info.get("groups", [])
+            if not isinstance(groups, list) or not any(g in AUTH_ROLES_MAPPING for g in groups):
+                return {}
+            if not info.get("sub") or not info.get("email"):
+                return {}
+            return {"username": "kc_" + info["sub"], "email": info["email"],
+                    "first_name": info.get("given_name", ""),
+                    "last_name": info.get("family_name", ""), "role_keys": groups}
+    CUSTOM_SECURITY_MANAGER = DatameshSecurityManager
+    {{- end }}
   start.sh: |
     set -eu
     mkdir -p "$HOME" "$SUPERSET_HOME" /tmp/superset-deps
     export PYTHONPATH="/tmp/superset-deps${PYTHONPATH:+:$PYTHONPATH}"
     {{- if .Values.installMissingDrivers }}
+    {{- if .Values.sso.enabled }}
+    python -c 'import authlib' || python -m pip install --no-cache-dir --target /tmp/superset-deps authlib
+    {{- end }}
     python -c 'import trino' || python -m pip install --no-cache-dir --target /tmp/superset-deps 'trino[sqlalchemy]'
     python -c 'import psycopg2' || python -m pip install --no-cache-dir --target /tmp/superset-deps psycopg2-binary
     {{- end }}

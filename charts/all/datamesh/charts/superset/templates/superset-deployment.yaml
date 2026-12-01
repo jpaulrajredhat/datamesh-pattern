@@ -39,6 +39,11 @@ spec:
           valueFrom:
             secretKeyRef: {name: datamesh-superset, key: {{ $key }}}
         {{- end }}
+        {{- if .Values.sso.enabled }}
+        - name: SUPERSET_OAUTH_CLIENT_SECRET
+          valueFrom:
+            secretKeyRef: {name: datamesh-superset-oauth, key: client_secret}
+        {{- end }}
         startupProbe:
           httpGet: {path: /health, port: {{ .Values.service.port }}}
           periodSeconds: 10
