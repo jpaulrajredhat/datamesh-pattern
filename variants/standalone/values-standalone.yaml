@@ -2,7 +2,15 @@ clusterGroup:
   name: standalone
   namespaces:
     openbao: null
-  subscriptions: {}
+    external-secrets-operator:
+      operatorGroup: true
+      targetNamespaces: []
+    external-secrets: null
+  subscriptions:
+    eso:
+      name: openshift-external-secrets-operator
+      namespace: external-secrets-operator
+      channel: stable-v1
   argoProjects:
   - hub
   sharedValueFiles:
@@ -13,3 +21,9 @@ clusterGroup:
       namespace: openbao
       argoProject: hub
       path: charts/all/openbao
+    openshift-external-secrets:
+      name: openshift-external-secrets
+      namespace: external-secrets
+      argoProject: hub
+      chart: openshift-external-secrets
+      chartVersion: 0.0.*
