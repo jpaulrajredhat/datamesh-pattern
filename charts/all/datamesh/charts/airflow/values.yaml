@@ -15,3 +15,7 @@ route: {enabled: false}
 lineage:
   url: http://marquez:5000
   namespace: datamesh
+sso:
+  enabled: false
+  issuer: ""
+  clientId: airflow

@@ -11,6 +11,9 @@ spec:
       labels: {app: airflow}
       annotations:
         checksum/smoke: {{ include (print $.Template.BasePath "/smoke.yaml") . | sha256sum }}
+        {{- if .Values.sso.enabled }}
+        checksum/oauth: {{ include (print $.Template.BasePath "/oauth-config.yaml") . | sha256sum }}
+        {{- end }}
     spec:
       initContainers:
       - name: migrate
@@ -40,11 +43,33 @@ spec:
       - name: {{ $name }}
         image: "{{ $.Values.image.repository }}:{{ $.Values.image.tag }}"
         imagePullPolicy: {{ $.Values.image.pullPolicy }}
+        {{- if and (eq $name "webserver") $.Values.sso.enabled }}
+        command: [bash, -ec]
+        args:
+        - |
+          python -c 'import authlib; from airflow.www.security import AirflowSecurityManager'
+          exec airflow webserver
+        {{- else }}
         command: [airflow, {{ $name }}]
+        {{- end }}
         env:
           {{- include "airflow.env" $ | nindent 10 }}
+          {{- if and (eq $name "webserver") $.Values.sso.enabled }}
+          - {name: AIRFLOW__WEBSERVER__CONFIG_FILE, value: /opt/airflow/oauth/webserver_config.py}
+          - {name: AIRFLOW__WEBSERVER__ENABLE_PROXY_FIX, value: "True"}
+          - name: AIRFLOW_OAUTH_ISSUER
+            value: {{ required "airflow.sso.issuer required" $.Values.sso.issuer | quote }}
+          - name: AIRFLOW_OAUTH_CLIENT_ID
+            value: {{ $.Values.sso.clientId | quote }}
+          - name: AIRFLOW_OAUTH_CLIENT_SECRET
+            valueFrom:
+              secretKeyRef: {name: datamesh-airflow-oauth, key: client_secret}
+          {{- end }}
         volumeMounts:
           {{- include "airflow.mounts" $ | nindent 10 }}
+          {{- if and (eq $name "webserver") $.Values.sso.enabled }}
+          - {name: oauth-config, mountPath: /opt/airflow/oauth, readOnly: true}
+          {{- end }}
         {{- if eq $name "webserver" }}
         ports: [{containerPort: 8080}]
         readinessProbe:
@@ -53,6 +78,10 @@ spec:
         {{- end }}
       {{- end }}
       volumes:
+      {{- if .Values.sso.enabled }}
+      - name: oauth-config
+        configMap: {name: airflow-oauth-config}
+      {{- end }}
       - name: smoke
         configMap: {name: airflow-lineage-smoke}
       {{- range $name := list "dags" "logs" }}

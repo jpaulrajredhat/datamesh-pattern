@@ -1,0 +1,53 @@
+{{- if .Values.sso.enabled }}
+apiVersion: v1
+kind: ConfigMap
+metadata: {name: airflow-oauth-config}
+data:
+  webserver_config.py: |
+    import os
+    from flask_appbuilder.security.manager import AUTH_OAUTH
+    from airflow.www.security import AirflowSecurityManager
+    
+    AUTH_TYPE = AUTH_OAUTH
+    AUTH_USER_REGISTRATION = True
+    AUTH_USER_REGISTRATION_ROLE = "Viewer"
+    AUTH_ROLES_SYNC_AT_LOGIN = True
+    AUTH_ROLES_MAPPING = {
+        "/datamesh-admin": ["Admin"],
+        "/mortgage": ["Viewer"],
+        "/fraud/US": ["Viewer"],
+        "/fraud/EU": ["Viewer"],
+        "/fraud/APAC": ["Viewer"],
+    }
+    issuer = os.environ["AIRFLOW_OAUTH_ISSUER"].rstrip("/")
+    OAUTH_PROVIDERS = [{
+        "name": "keycloak", "icon": "fa-key", "token_key": "access_token",
+        "remote_app": {
+            "client_id": os.environ["AIRFLOW_OAUTH_CLIENT_ID"],
+            "client_secret": os.environ["AIRFLOW_OAUTH_CLIENT_SECRET"],
+            "server_metadata_url": issuer + "/.well-known/openid-configuration",
+            "api_base_url": issuer + "/protocol/openid-connect/",
+            "client_kwargs": {"scope": "openid profile email"},
+        },
+    }]
+    
+    class KeycloakSecurityManager(AirflowSecurityManager):
+        def oauth_user_info(self, provider, response=None):
+            if provider != "keycloak":
+                return {}
+            result = self.oauth_remotes[provider].get("userinfo")
+            result.raise_for_status()
+            info = result.json()
+            groups = info.get("groups", [])
+            if not isinstance(groups, list) or not info.get("sub") or not info.get("email"):
+                return {}
+            roles = [g for g in groups if isinstance(g, str) and g in AUTH_ROLES_MAPPING]
+            if not roles:
+                return {}
+            return {"username": "kc_" + info["sub"], "email": info["email"],
+                    "first_name": info.get("given_name", ""), "last_name": info.get("family_name", ""),
+                    "role_keys": roles}
+    
+    SECURITY_MANAGER_CLASS = KeycloakSecurityManager
+    ENABLE_PROXY_FIX = True
+{{- end }}

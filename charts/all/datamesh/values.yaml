@@ -3,6 +3,10 @@ airflow:
     repository: quay.io/jpaulraj_se_jboss/airflow
     tag: '3.3'
     pullPolicy: IfNotPresent
+  sso:
+    enabled: true
+    issuer: https://sso.apps.ocp.7mwmt.sandbox5169.opentlc.com/realms/data-product-hub
+    clientId: airflow
   enabled: true
   route:
     enabled: true
