@@ -7,12 +7,19 @@ clusterGroup:
       targetNamespaces: []
     external-secrets: null
     datamesh: null
-    keycloak: null
+    keycloak:
+      operatorGroup: true
+      targetNamespaces:
+      - keycloak
   subscriptions:
     eso:
       name: openshift-external-secrets-operator
       namespace: external-secrets-operator
       channel: stable-v1
+    rhbk:
+      name: rhbk-operator
+      namespace: keycloak
+      channel: stable-v26.4
   argoProjects:
   - hub
   sharedValueFiles:
@@ -39,3 +46,8 @@ clusterGroup:
       namespace: keycloak
       argoProject: hub
       path: charts/all/openbao-config
+    keycloak-credentials:
+      name: keycloak-credentials
+      namespace: keycloak
+      argoProject: hub
+      path: charts/all/keycloak-credentials

@@ -1,0 +1,4 @@
+apiVersion: v2
+name: keycloak-credentials
+version: 0.1.0
+type: application

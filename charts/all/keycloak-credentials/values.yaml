@@ -1,0 +1,3 @@
+keycloakCredentials:
+  creationPolicy: Merge
+  refreshInterval: 1m
