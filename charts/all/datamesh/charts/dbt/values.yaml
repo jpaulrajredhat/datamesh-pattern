@@ -2,7 +2,7 @@ replicaCount: 1
 
 image:
   repository: quay.io/osclimate/osclimate-dbt
-  tag: 3.6
+  tag: '3.6'
   pullPolicy: IfNotPresent
 
 service:
@@ -21,3 +21,10 @@ resources:
 env:
   DBT_PROJECT_DIR: /usr/app
   DBT_PROFILES_DIR: /usr/app
+
+route:
+  enabled: false
+  host: ""
+
+# Optional existing Secret containing environment variables consumed by the dbt project.
+existingSecret: ""
