@@ -1,15 +1,1 @@
-{{- if .Values.persistence.enabled }}
-apiVersion: v1
-kind: PersistentVolume
-metadata:
-  name: jupyter-workspace-pv
-spec:
-  storageClassName: {{ .Values.persistence.storageClass }}
-  capacity:
-    storage: {{ .Values.persistence.size }}
-  accessModes:
-    - {{ .Values.persistence.accessMode }}
-  hostPath:
-    path: {{ .Values.persistence.hostPath }}
-  persistentVolumeReclaimPolicy: Retain
-{{- end }}
+{{/* Static hostPath PV retired; use dynamic provisioning. */}}
