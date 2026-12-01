@@ -10,11 +10,21 @@ spec:
     metadata:
       labels: {app: opal-client}
     spec:
+      volumes:
+        - name: opal-home
+          emptyDir: {}
       containers:
         - name: opal-client
           image: {{ .Values.client.image | quote }}
           imagePullPolicy: IfNotPresent
+          volumeMounts:
+            - name: opal-home
+              mountPath: /tmp/opal-home
           env:
+            - name: HOME
+              value: /tmp/opal-home
+            - name: XDG_RUNTIME_DIR
+              value: /tmp/opal-home
             - name: OPAL_SERVER_URL
               value: {{ .Values.client.serverUrl | quote }}
             - name: OPAL_INLINE_OPA_ENABLED

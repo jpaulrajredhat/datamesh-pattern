@@ -1,0 +1,2 @@
+# Patch 4.4
+Apply after Patch 4.3. OPAL clone storage and client HOME use emptyDir; no SCC or persistent storage changes. Use s3a:// for Hive-backed Iceberg schema locations. Run bash scripts/verify-datamesh-core.sh after GitOps sync. The verification creates and drops a uniquely named test table; the validation schema remains. OPA policy loading is not authorization enforcement. JWT and Trino authorization remain Patch 5.
