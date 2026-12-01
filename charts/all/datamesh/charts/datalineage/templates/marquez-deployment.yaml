@@ -12,56 +12,47 @@ spec:
       labels:
         app: marquez
     spec:
+      initContainers:
+      - name: wait-db
+        image: {{ .Values.postgresMarquez.image }}:{{ .Values.postgresMarquez.tag }}
+        command: [sh, -ec, 'until pg_isready -h postgres-marquez -U marquez -d marquez; do sleep 3; done']
       containers:
       - name: marquez
         image: {{ .Values.marquez.image }}:{{ .Values.marquez.tag }}
         ports:
         - containerPort: {{ .Values.marquez.apiPort }}
         - containerPort: {{ .Values.marquez.adminPort }}
-       
         env:
-        - name: MARQUEZ_DB_HOST
-          value: postgres-marquez
-        - name: MARQUEZ_DB_PORT
-          value: "{{ .Values.postgresMarquez.port }}"
-        - name: MARQUEZ_DB_USER
-          value: {{ .Values.postgresMarquez.databases.marquez.user }}
-        - name: MARQUEZ_DB_PASSWORD
-          value: {{ .Values.postgresMarquez.databases.marquez.password }}
-        - name: MARQUEZ_DB_NAME
-          value: marquez
-        - name: AIRFLOW_USER
-          value: airflow
-        - name: AIRFLOW_PASSWORD
-          value: airflow
-        - name: AIRFLOW_DB
-          value: airflow
         - name: MARQUEZ_CONFIG
           value: /usr/src/app/config.yml
         - name: MARQUEZ_PORT
-          value: "{{ .Values.marquez.apiPort }}"
+          value: {{ .Values.marquez.apiPort | quote }}
         - name: MARQUEZ_ADMIN_PORT
-          value: "{{ .Values.marquez.adminPort }}"
-        - name: MARQUEZ_DB_DRIVER
-          value: "org.postgresql.Driver"
-        - name: MARQUEZ_DB_URL
-          value: "jdbc:postgresql://postgres-marquez:5432/marquez"
+          value: {{ .Values.marquez.adminPort | quote }}
         - name: POSTGRES_HOST
           value: postgres-marquez
         - name: POSTGRES_PORT
-          value: "{{ .Values.postgresMarquez.port }}"
+          value: "5432"
         - name: POSTGRES_DB
           value: marquez
         - name: POSTGRES_USER
           value: marquez
         - name: POSTGRES_PASSWORD
-          value: marquez
-
+          valueFrom:
+            secretKeyRef:
+              name: datamesh-marquez-db
+              key: password
+        readinessProbe:
+          httpGet:
+            path: /healthcheck
+            port: {{ .Values.marquez.adminPort }}
+          periodSeconds: 10
         volumeMounts:
-        - name: wait-for-it
+        - name: config
           mountPath: /usr/src/app/config.yml
           subPath: config.yml
+          readOnly: true
       volumes:
-      - name: wait-for-it
+      - name: config
         configMap:
-          name: init-scripts
+          name: marquez-config

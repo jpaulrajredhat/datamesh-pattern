@@ -1,3 +1,4 @@
+{{- if .Values.route.enabled }}
 apiVersion: route.openshift.io/v1
 kind: Route
 metadata:
@@ -12,4 +13,6 @@ spec:
     targetPort: {{ .Values.marquezWeb.port }}
   tls:
     termination: edge
-    insecureEdgeTerminationPolicy: Allow
+    insecureEdgeTerminationPolicy: Redirect
+
+{{- end }}
