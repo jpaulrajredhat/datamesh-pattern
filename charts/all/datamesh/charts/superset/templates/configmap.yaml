@@ -59,12 +59,29 @@ data:
     set -eu
     mkdir -p "$HOME" "$SUPERSET_HOME" /tmp/superset-deps
     export PYTHONPATH="/tmp/superset-deps${PYTHONPATH:+:$PYTHONPATH}"
+    # Keep optional dependencies compatible with the Superset 4.1.2 base image.
+    cat > /tmp/superset-constraints.txt <<'CONSTRAINTS'
+    Authlib==1.6.5
+    cryptography>=42.0.4,<43.0.0
+    pyOpenSSL==24.1.0
+    CONSTRAINTS
     {{- if .Values.installMissingDrivers }}
     {{- if .Values.sso.enabled }}
-    python -c 'import authlib' || python -m pip install --no-cache-dir --target /tmp/superset-deps authlib
+    python -m pip install --no-cache-dir --target /tmp/superset-deps --constraint /tmp/superset-constraints.txt Authlib==1.6.5
     {{- end }}
-    python -c 'import trino' || python -m pip install --no-cache-dir --target /tmp/superset-deps 'trino[sqlalchemy]'
-    python -c 'import psycopg2' || python -m pip install --no-cache-dir --target /tmp/superset-deps psycopg2-binary
+    python -c 'import trino' || python -m pip install --no-cache-dir --target /tmp/superset-deps --constraint /tmp/superset-constraints.txt 'trino[sqlalchemy]'
+    python -c 'import psycopg2' || python -m pip install --no-cache-dir --target /tmp/superset-deps --constraint /tmp/superset-constraints.txt psycopg2-binary
+    {{- end }}
+    {{- if .Values.sso.enabled }}
+    python - <<'CHECKDEPS'
+    from importlib.metadata import version
+    from packaging.version import Version
+    import authlib, cryptography
+    actual = Version(cryptography.__version__)
+    if not Version("42.0.4") <= actual < Version("43.0.0"):
+        raise RuntimeError("Incompatible cryptography: " + str(actual))
+    print("OAuth runtime: Authlib=" + version("Authlib") + ", cryptography=" + str(actual))
+    CHECKDEPS
     {{- end }}
     python - <<'PYCODE'
     import os, time, psycopg2
