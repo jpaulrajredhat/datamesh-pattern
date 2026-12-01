@@ -6,3 +6,4 @@ file=${1:?Specify an absolute secure recovery file path outside the repository}
 export TARGET_ORIGIN=${TARGET_ORIGIN:-gitops}
 ./pattern.sh make operator-deploy
 bash scripts/openbao-bootstrap.sh "$file"
+bash scripts/openbao-configure.sh "$file"
