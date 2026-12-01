@@ -25,6 +25,8 @@ spec:
       - name: minio-storage
         emptyDir: {}
       {{- end }}
+      - name: minio-client-config
+        emptyDir: {}
       containers:
       - name: minio
         image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
@@ -65,6 +67,9 @@ spec:
             memory: "4Gi"
             cpu: "1"
       - name: configure-mc
+        volumeMounts:
+        - name: minio-client-config
+          mountPath: /tmp/mc-config
         env:
         - name: MINIO_ROOT_USER
           valueFrom:
@@ -83,26 +88,26 @@ spec:
           - -ec
           - |
             echo "Waiting for MinIO readiness..."
-            until mc alias set local http://localhost:{{ .Values.service.ports.api }} \
+            until mc --config-dir /tmp/mc-config alias set local http://localhost:{{ .Values.service.ports.api }} \
               "$MINIO_ROOT_USER" "$MINIO_ROOT_PASSWORD"; do
               echo "MinIO not ready; retrying..."
               sleep 3
             done
 
             # Hive Metastore always requires this bucket, even if omitted from values.
-            mc mb --ignore-existing local/mortgage
+            mc --config-dir /tmp/mc-config mb --ignore-existing local/mortgage
 
             # Preserve all existing chart-defined buckets and prefixes.
             {{- range .Values.buckets }}
-            mc mb --ignore-existing local/{{ . }}
+            mc --config-dir /tmp/mc-config mb --ignore-existing local/{{ . }}
             {{- end }}
 
             {{- range .Values.prefixes }}
             printf 'init\n' > /tmp/.keep
-            mc cp /tmp/.keep local/{{ . }}/.keep
+            mc --config-dir /tmp/mc-config cp /tmp/.keep local/{{ . }}/.keep
             {{- end }}
 
-            mc stat local/mortgage >/dev/null
+            mc --config-dir /tmp/mc-config stat local/mortgage >/dev/null
             echo "MinIO initialization complete; mortgage bucket verified."
             # Keep the sidecar running for existing deployment behavior.
             tail -f /dev/null
