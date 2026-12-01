@@ -1,4 +1,8 @@
 {{- define "airflow.env" -}}
+- name: USER
+  value: "airflow"
+- name: LOGNAME
+  value: "airflow"
 - name: DB_PASSWORD
   valueFrom:
     secretKeyRef: {name: datamesh-airflow, key: password}
