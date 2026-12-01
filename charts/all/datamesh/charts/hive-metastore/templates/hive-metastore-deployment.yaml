@@ -15,6 +15,8 @@ spec:
         app: hive-metastore
     spec:
       volumes:
+      - name: minio-client-config
+        emptyDir: {}
       - name: hadoop-config
         emptyDir: {}
       - name: hive-config
@@ -46,12 +48,15 @@ spec:
             - -ec
             - |
               echo "Waiting for MinIO mortgage bucket..."
-              until mc alias set local "$MINIO_URL" "$MINIO_ACCESS_KEY" "$MINIO_SECRET_KEY" --insecure \
-                && mc stat --insecure local/mortgage >/dev/null 2>&1; do
+              until mc --config-dir /tmp/mc-config alias set local "$MINIO_URL" "$MINIO_ACCESS_KEY" "$MINIO_SECRET_KEY" --insecure \
+                && mc --config-dir /tmp/mc-config stat --insecure local/mortgage >/dev/null 2>&1; do
                 echo "MinIO mortgage bucket not ready; retrying..."
                 sleep 5
               done
               echo "MinIO mortgage bucket is ready."
+          volumeMounts:
+            - name: minio-client-config
+              mountPath: /tmp/mc-config
           env:
             - name: MINIO_URL
               valueFrom:
