@@ -1,0 +1,39 @@
+postgresMarquez:
+  image: postgres
+  tag: 14
+  pullPolicy: Always
+
+  username: postgres
+  password: postgres
+  port: 5432
+  databases:
+    airflow: { user: airflow, password: airflow }
+    marquez: { user: marquez, password: marquez }
+    example: { user: example, password: example }
+
+marquez:
+  image: marquezproject/marquez
+  tag: latest
+  pullPolicy: Always
+  apiPort: 5000
+  adminPort: 5001
+
+# marquezWeb:
+#   image: marquezproject/marquez-web
+#   tag: latest
+#   pullPolicy: Always
+#   port: 3000
+#   nodePort: 32000
+marquezWeb:
+  image: marquezproject/marquez-web
+  tag: latest
+  pullPolicy: Always
+  port: 3000
+
+initScripts:
+  initDb: |
+    #!/bin/bash
+    echo "Running init-db script..."
+  waitForIt: |
+    #!/bin/bash
+    echo "Waiting for PostgreSQL..."

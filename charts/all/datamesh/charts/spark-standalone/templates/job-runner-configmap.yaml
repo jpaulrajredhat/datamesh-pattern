@@ -1,0 +1,28 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "spark-standalone-openshift.fullname" . }}-job-runner
+  labels:
+    {{- include "spark-standalone-openshift.labels" . | nindent 4 }}
+data:
+  run-single-family-job.sh: |
+    #!/bin/sh
+    set -eu
+
+    PACKAGES="{{ join "," .Values.spark.packages }}"
+
+    mkdir -p /tmp/spark/.ivy2/cache /tmp/spark/.ivy2/jars /tmp/spark/local
+
+    export HOME=/tmp/spark
+    export IVY_HOME=/tmp/spark/.ivy2
+
+    echo "Submitting Spark job..."
+    echo "Master: ${SPARK_MASTER_URL}"
+    echo "Job: ${SPARK_JOB_FILE}"
+    echo "Ivy: /tmp/spark/.ivy2"
+
+    exec /opt/spark/bin/spark-submit \
+      --master "${SPARK_MASTER_URL}" \
+      --conf "spark.jars.ivy=/tmp/spark/.ivy2" \
+      --packages "${PACKAGES}" \
+      "${SPARK_JOB_FILE}"

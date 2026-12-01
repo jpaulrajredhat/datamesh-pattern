@@ -1,0 +1,84 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "spark-standalone-openshift.fullname" . }}-worker
+  labels:
+    {{- include "spark-standalone-openshift.labels" . | nindent 4 }}
+    app.kubernetes.io/component: worker
+spec:
+  replicas: {{ .Values.worker.replicas }}
+  selector:
+    matchLabels:
+      {{- include "spark-standalone-openshift.selectorLabels" . | nindent 6 }}
+      app.kubernetes.io/component: worker
+  template:
+    metadata:
+      labels:
+        {{- include "spark-standalone-openshift.selectorLabels" . | nindent 8 }}
+        app.kubernetes.io/component: worker
+    spec:
+      serviceAccountName: {{ include "spark-standalone-openshift.serviceAccountName" . }}
+      {{- with .Values.image.pullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      securityContext:
+        {{- toYaml .Values.openshift.securityContext.pod | nindent 8 }}
+      containers:
+        - name: worker
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          command:
+            - /opt/spark/bin/spark-class
+            - org.apache.spark.deploy.worker.Worker
+            - {{ printf "spark://%s-master:%v" (include "spark-standalone-openshift.fullname" .) .Values.master.service.port | quote }}
+          envFrom:
+            - configMapRef:
+                name: {{ include "spark-standalone-openshift.fullname" . }}-env
+          env:
+            - name: SPARK_WORKER_DIR
+              value: {{ default "/tmp/spark/work" .Values.sparkConf.SPARK_WORKER_DIR | quote }}
+            - name: SPARK_LOCAL_DIRS
+              value: {{ default "/tmp/spark/local" .Values.sparkConf.SPARK_LOCAL_DIRS | quote }}
+            {{- with .Values.extraEnv }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          ports:
+            - name: webui
+              containerPort: {{ .Values.worker.webPort }}
+          readinessProbe:
+            httpGet:
+              path: /
+              port: webui
+          livenessProbe:
+            httpGet:
+              path: /
+              port: webui
+          securityContext:
+            {{- toYaml .Values.openshift.securityContext.container | nindent 12 }}
+          resources:
+            {{- toYaml .Values.worker.resources | nindent 12 }}
+          volumeMounts:
+            - name: spark-tmp
+              mountPath: /tmp/spark
+            {{- with .Values.extraVolumeMounts }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+      volumes:
+        - name: spark-tmp
+          emptyDir: {}
+        {{- with .Values.extraVolumes }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+      {{- with .Values.worker.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.worker.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.worker.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}

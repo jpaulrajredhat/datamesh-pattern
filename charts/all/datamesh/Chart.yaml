@@ -1,0 +1,84 @@
+apiVersion: v2
+name: datamesh
+description: Umbrella chart for Airflow + Postgres on CRC
+type: application
+version: 0.1.0
+dependencies:
+- name: postgres
+  version: 0.1.0
+  repository: file://charts/postgres
+  condition: postgres.enabled
+
+- name: hive-metastore-db
+  version: 0.1.0
+  repository: file://charts/hive-metastore-db
+  condition: hive-metastore-db.enabled
+
+# - name: airflow-pvc
+#   version: 0.1.0
+#   repository: file://charts/airflow-pvc
+#   condition: airflow-pvc.enabled
+
+- name: airflow
+  version: 0.1.0
+  repository: file://charts/airflow
+  condition: airflow.enabled
+
+# - name: localstack
+#   version: 0.1.0
+#   repository: file://charts/localstack
+#   condition: localstack.enabled
+
+- name: minio
+  version: 0.1.0
+  repository: file://charts/minio
+  condition: minio.enabled
+
+- name: jupyter
+  version: 0.1.0
+  repository: file://charts/jupyter
+  condition: jupyter.enabled
+
+- name: datalineage
+  version: 0.1.0
+  repository: file://charts/datalineage
+  condition: datalineage.enabled
+
+- name: superset
+  version: 0.1.0
+  repository: file://charts/superset
+  condition: superset.enabled
+
+- name: hive-metastore
+  version: 0.1.0
+  repository: file://charts/hive-metastore
+  condition: hive-metastore.enabled
+
+# - name: trino
+#   version: 0.1.0
+#   repository: file://charts/trino
+#   condition: trino.enabled
+
+- name: trino-cluster
+  version: 0.1.0
+  repository: file://charts/trino-cluster
+  condition: trino-cluster.enabled
+
+- name: dbt
+  version: 0.1.0
+  repository: file://charts/dbt
+  condition: dbt.enabled
+
+- name: mlflow
+  version: 0.1.0
+  repository: file://charts/mlflow
+  condition: mlflow.enabled
+- name: spark-standalone
+  version: 0.1.0
+  repository: file://charts/spark-standalone
+  condition: spark-standalone.enabled
+
+- name: opal
+  version: 0.1.0
+  repository: file://charts/opal
+  condition: opal.enabled

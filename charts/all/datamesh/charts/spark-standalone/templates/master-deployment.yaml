@@ -1,0 +1,89 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "spark-standalone-openshift.fullname" . }}-master
+  labels:
+    {{- include "spark-standalone-openshift.labels" . | nindent 4 }}
+    app.kubernetes.io/component: master
+spec:
+  replicas: {{ .Values.master.replicas }}
+  selector:
+    matchLabels:
+      {{- include "spark-standalone-openshift.selectorLabels" . | nindent 6 }}
+      app.kubernetes.io/component: master
+  template:
+    metadata:
+      labels:
+        {{- include "spark-standalone-openshift.selectorLabels" . | nindent 8 }}
+        app.kubernetes.io/component: master
+    spec:
+      serviceAccountName: {{ include "spark-standalone-openshift.serviceAccountName" . }}
+      {{- with .Values.image.pullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      securityContext:
+        {{- toYaml .Values.openshift.securityContext.pod | nindent 8 }}
+      containers:
+        - name: master
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          command:
+            - /opt/spark/bin/spark-class
+            - org.apache.spark.deploy.master.Master
+          envFrom:
+            - configMapRef:
+                name: {{ include "spark-standalone-openshift.fullname" . }}-env
+          env:
+            - name: SPARK_MASTER_HOST
+              value: {{ default "0.0.0.0" .Values.sparkConf.SPARK_MASTER_HOST | quote }}
+            - name: SPARK_MASTER_PORT
+              value: {{ .Values.master.service.port | quote }}
+            - name: SPARK_MASTER_WEBUI_PORT
+              value: {{ .Values.master.service.webPort | quote }}
+            - name: SPARK_LOCAL_DIRS
+              value: {{ default "/tmp/spark/local" .Values.sparkConf.SPARK_LOCAL_DIRS | quote }}
+            {{- with .Values.extraEnv }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          ports:
+            - name: spark
+              containerPort: {{ .Values.master.service.port }}
+            - name: webui
+              containerPort: {{ .Values.master.service.webPort }}
+          readinessProbe:
+            httpGet:
+              path: /
+              port: webui
+          livenessProbe:
+            httpGet:
+              path: /
+              port: webui
+          securityContext:
+            {{- toYaml .Values.openshift.securityContext.container | nindent 12 }}
+          resources:
+            {{- toYaml .Values.master.resources | nindent 12 }}
+          volumeMounts:
+            - name: spark-tmp
+              mountPath: /tmp/spark
+            {{- with .Values.extraVolumeMounts }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+      volumes:
+        - name: spark-tmp
+          emptyDir: {}
+        {{- with .Values.extraVolumes }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+      {{- with .Values.master.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.master.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.master.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}

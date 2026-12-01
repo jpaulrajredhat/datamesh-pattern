@@ -1,0 +1,10 @@
+policyRepo:
+  url: https://github.com/jpaulrajredhat/opa-policies.git
+  branch: main
+server:
+  image: permitio/opal-server:latest
+  port: 7002
+client:
+  image: permitio/opal-client:latest
+  opaPort: 8181
+  serverUrl: http://opal-server:7002

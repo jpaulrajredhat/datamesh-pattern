@@ -1,0 +1,39 @@
+{{- if .Values.networkPolicy.enabled }}
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: trino-coordinator-allow-workers
+spec:
+  podSelector:
+    matchLabels:
+      app: trino
+  policyTypes:
+  - Ingress
+  ingress:
+  - from:
+    - podSelector:
+        matchLabels:
+          app: trino-worker
+    ports:
+    - protocol: TCP
+      port: {{ .Values.networkPolicy.coordinatorPort }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: trino-worker-deny-all
+spec:
+  podSelector:
+    matchLabels:
+      app: trino-worker
+  policyTypes:
+  - Ingress
+  ingress:
+  - from:
+    - podSelector:
+        matchLabels:
+          app: trino
+    ports:
+    - protocol: TCP
+      port: {{ .Values.networkPolicy.coordinatorPort }}
+{{- end }}

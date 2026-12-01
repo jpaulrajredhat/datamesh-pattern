@@ -1,0 +1,108 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: minio
+  labels:
+    app: minio
+spec:
+  replicas: {{ .Values.replicaCount }}
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: minio
+  template:
+    metadata:
+      labels:
+        app: minio
+    spec:
+      volumes:
+      {{- if .Values.persistence.pvc }}
+      - name: minio-storage
+        persistentVolumeClaim:
+          claimName: minio-pvc
+      {{- else }}
+      - name: minio-storage
+        emptyDir: {}
+      {{- end }}
+      containers:
+      - name: minio
+        image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+        imagePullPolicy: {{ .Values.image.pullPolicy }}
+        # Override the image entrypoint to prevent inherited /data arguments.
+        command:
+          - minio
+        args:
+        - server
+        - /data
+        - --console-address=:{{ .Values.service.ports.console }}
+        volumeMounts:
+        - name: minio-storage
+          mountPath: /data
+        env:
+        - name: MINIO_ROOT_USER
+          valueFrom:
+            secretKeyRef:
+              name: minio-credentials
+              key: AWS_ACCESS_KEY_ID
+        - name: MINIO_ROOT_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: minio-credentials
+              key: AWS_SECRET_ACCESS_KEY
+        - name: MINIO_MEMORY
+          value: "4GB"
+        ports:
+        - containerPort: {{ .Values.service.ports.api }}
+          protocol: TCP
+        - containerPort: {{ .Values.service.ports.console }}
+          protocol: TCP
+        resources:
+          limits:
+            memory: "6Gi"
+            cpu: "2"
+          requests:
+            memory: "4Gi"
+            cpu: "1"
+      - name: configure-mc
+        env:
+        - name: MINIO_ROOT_USER
+          valueFrom:
+            secretKeyRef:
+              name: minio-credentials
+              key: AWS_ACCESS_KEY_ID
+        - name: MINIO_ROOT_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: minio-credentials
+              key: AWS_SECRET_ACCESS_KEY
+        image: quay.io/jpaulraj_se_jboss/minio-oss-mc:v3
+        imagePullPolicy: {{ .Values.image.pullPolicy }}
+        command:
+          - /bin/sh
+          - -ec
+          - |
+            echo "Waiting for MinIO readiness..."
+            until mc alias set local http://localhost:{{ .Values.service.ports.api }} \
+              "$MINIO_ROOT_USER" "$MINIO_ROOT_PASSWORD"; do
+              echo "MinIO not ready; retrying..."
+              sleep 3
+            done
+
+            # Hive Metastore always requires this bucket, even if omitted from values.
+            mc mb --ignore-existing local/mortgage
+
+            # Preserve all existing chart-defined buckets and prefixes.
+            {{- range .Values.buckets }}
+            mc mb --ignore-existing local/{{ . }}
+            {{- end }}
+
+            {{- range .Values.prefixes }}
+            printf 'init\n' > /tmp/.keep
+            mc cp /tmp/.keep local/{{ . }}/.keep
+            {{- end }}
+
+            mc stat local/mortgage >/dev/null
+            echo "MinIO initialization complete; mortgage bucket verified."
+            # Keep the sidecar running for existing deployment behavior.
+            tail -f /dev/null

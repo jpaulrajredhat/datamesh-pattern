@@ -1,0 +1,33 @@
+supersetpostgres:
+  image: postgres:13
+  db: superset
+  user: superset
+  password: superset
+  storage: ""
+  port: 5432
+  persistence:
+    enabled: false
+    accessModes:
+    - ReadWriteOnce
+    size: 1Gi
+    storageClass: ""
+
+image:
+  repository: quay.io/osclimate/superset
+  tag: latest
+  pullPolicy: IfNotPresent
+user:
+  adminUser: admin
+  adminPassword: admin
+  adminEmail: admin@superset.com
+  adminFirstName: Superset
+  adminLastName: Admin
+  secretKey: your_very_secret_key
+# service:
+#   port: 8088
+#   type: NodePort
+#   nodePort: 30089
+
+service:
+  port: 8088
+  type: ClusterIP # internal service

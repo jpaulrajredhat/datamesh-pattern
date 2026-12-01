@@ -1,0 +1,39 @@
+---
+postgres:
+  enabled: true
+
+hive-metastore-db:
+  enabled: true
+
+hive-metastore:
+  enabled: true
+
+minio:
+  enabled: true
+
+trino-cluster:
+  enabled: true
+
+opal:
+  enabled: true
+
+airflow:
+  enabled: false
+
+jupyter:
+  enabled: false
+
+datalineage:
+  enabled: false
+
+superset:
+  enabled: false
+
+dbt:
+  enabled: false
+
+mlflow:
+  enabled: false
+
+spark-standalone:
+  enabled: false

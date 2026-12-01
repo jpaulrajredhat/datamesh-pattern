@@ -1,0 +1,18 @@
+{{- if .Values.route.enabled }}
+apiVersion: route.openshift.io/v1
+kind: Route
+metadata:
+  name: minio-console
+  labels:
+    app: minio
+spec:
+  to:
+    kind: Service
+    name: minio
+  port:
+    targetPort: {{ .Values.service.ports.console }}
+  tls:
+    termination: edge
+    insecureEdgeTerminationPolicy: Allow
+
+{{- end }}

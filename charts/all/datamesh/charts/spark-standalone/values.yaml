@@ -1,0 +1,101 @@
+nameOverride: ""
+fullnameOverride: ""
+
+image:
+  repository: spark
+  tag: "3.5.1"
+  pullPolicy: IfNotPresent
+  pullSecrets: []
+
+serviceAccount:
+  create: true
+  name: ""
+
+rbac:
+  create: true
+
+master:
+  replicas: 1
+  service:
+    type: ClusterIP
+    port: 7077
+    webPort: 8080
+  host: "0.0.0.0"
+  advertisedHost: ""
+  resources: {}
+  nodeSelector: {}
+  tolerations: []
+  affinity: {}
+
+worker:
+  replicas: 2
+  webPort: 8081
+  cores: 1
+  memory: 1g
+  resources: {}
+  nodeSelector: {}
+  tolerations: []
+  affinity: {}
+
+client:
+  enabled: true
+  replicas: 1
+  command: [ "/bin/sh", "-c" ]
+  args:
+  - |
+    echo "Spark client ready";
+    sleep infinity
+  resources: {}
+  nodeSelector: {}
+  tolerations: []
+  affinity: {}
+
+openshift:
+  route:
+    enabled: true
+  securityContext:
+    pod: {}
+    container:
+      allowPrivilegeEscalation: false
+      capabilities:
+        drop: [ "ALL" ]
+      readOnlyRootFilesystem: false
+      runAsNonRoot: true
+  anyuidServiceAccounts: []
+
+sparkConf:
+  SPARK_NO_DAEMONIZE: "true"
+  SPARK_MASTER_HOST: "0.0.0.0"
+  SPARK_MASTER_PORT: "7077"
+  SPARK_MASTER_WEBUI_PORT: "8080"
+  SPARK_WORKER_WEBUI_PORT: "8081"
+  SPARK_WORKER_CORES: "1"
+  SPARK_WORKER_MEMORY: "1g"
+  SPARK_WORKER_DIR: "/tmp/spark/work"
+  SPARK_LOCAL_DIRS: "/tmp/spark/local"
+
+spark:
+  jobFile: /opt/spark/jobs/single_family_job.py
+  runnerScript: /opt/spark/scripts/run-single-family-job.sh
+  masterUrl: ""
+  packages:
+  - org.apache.hadoop:hadoop-aws:3.3.4
+  - com.amazonaws:aws-java-sdk-bundle:1.12.262
+  - com.crealytics:spark-excel_2.12:3.5.1_0.20.4
+  - org.apache.iceberg:iceberg-spark-runtime-3.5_2.12:1.5.2
+
+minio:
+  endpoint: "http://minio:9000"
+  accessKey: "minio"
+  secretKey: "minio123"
+  bucket: "spark-mortgage"
+
+iceberg:
+  catalog: "iceberg"
+  namespace: "single_family"
+  table: "spark_loans"
+  warehouse: "s3a://spark-mortgage/warehouse"
+
+extraEnv: []
+extraVolumes: []
+extraVolumeMounts: []

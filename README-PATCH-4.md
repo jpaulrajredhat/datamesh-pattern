@@ -1,0 +1,6 @@
+# Patch 4 — core staging deployment
+Fresh Data Mesh namespace workloads only. Existing OpenBao and Keycloak remain unchanged. Back up any existing data before proceeding; do not apply to an existing Data Mesh database.
+
+Extract at repo root. Run `bash scripts/openbao-seed-datamesh.sh "$HOME/openbao-test-recovery.json"` before pushing. CAS=0 refuses existing paths; partial seeding requires manual review, not overwrite. Run `helm lint charts/all/datamesh` and `helm template datamesh charts/all/datamesh -n datamesh > /tmp/datamesh-rendered.yaml`. Review and server dry-run before committing. The original chart is untracked: add the full reviewed chart, not just patch files. Disabled charts still contain legacy credentials: remove/rotate them before committing; do not deploy them.
+
+Trino OAuth and external routes are disabled until Patch 5. Internal Trino is unauthenticated; restrict access to trusted namespace users. Existing Trino anyuid SCC binding retained for image compatibility; hardening outstanding. OPAL uses existing public policy repo and no configured token. Image runtime compatibility and policy enforcement not tested. PostgreSQL uses RHEL 16 image matching existing Keycloak DB; fresh volumes only. PVC sizes 20/20/50Gi. Run `bash scripts/verify-datamesh-core.sh` after Argo sync.

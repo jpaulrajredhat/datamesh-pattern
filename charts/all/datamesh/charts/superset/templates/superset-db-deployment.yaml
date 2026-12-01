@@ -1,0 +1,41 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: superset-db
+  labels:
+    app.kubernetes.io/name: superset-db
+    app.kubernetes.io/part-of: superset
+    app.kubernetes.io/component: superset-db
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: superset-db
+      
+  template:
+    metadata:
+      labels:
+        app: superset-db
+        app.kubernetes.io/name: superset-db
+        app.kubernetes.io/part-of: superset
+        app.kubernetes.io/component: superset-db
+    spec:
+      containers:
+        - name: superset-db
+          image: {{ .Values.supersetpostgres.image }}
+          envFrom:
+            - secretRef:
+                name: superset-secret
+          ports:
+            - containerPort: {{ .Values.supersetpostgres.port }}
+          volumeMounts:
+            - mountPath: /var/lib/postgresql/data
+              name: postgres-data
+      volumes:
+        - name: postgres-data
+        {{- if .Values.supersetpostgres.persistence.enabled }}
+          persistentVolumeClaim:
+            claimName: superset-postgres-data
+        {{- else }}
+          emptyDir: {}
+        {{- end }}

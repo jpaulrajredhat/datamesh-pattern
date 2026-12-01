@@ -1,0 +1,78 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: postgres
+  labels:
+    app.kubernetes.io/name: backend
+    app.kubernetes.io/part-of: airflow
+    app.kubernetes.io/component: backend
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: postgres
+  template:
+    metadata:
+      labels:
+        app: postgres
+        app.kubernetes.io/name: backend
+        app.kubernetes.io/part-of: airflow
+        app.kubernetes.io/component: backend
+    spec:
+      securityContext:
+        runAsNonRoot: true
+      containers:
+      - name: postgres
+        # image: {{ .Values.postgres.image }}
+        image: {{ .Values.image.repository }}:{{ .Values.image.tag }}
+        env:
+        - name: POSTGRES_DB
+          valueFrom:
+            secretKeyRef:
+              name: datamesh-postgres
+              key: dbname
+        - name: POSTGRES_USER
+          valueFrom:
+            secretKeyRef:
+              name: datamesh-postgres
+              key: user
+        - name: POSTGRES_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: datamesh-postgres
+              key: password
+        - name: POSTGRESQL_ADMIN_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: datamesh-postgres
+              key: admin
+        - name: POSTGRESQL_DATABASE
+          valueFrom:
+            secretKeyRef:
+              name: datamesh-postgres
+              key: dbname
+        - name: POSTGRESQL_USER
+          valueFrom:
+            secretKeyRef:
+              name: datamesh-postgres
+              key: user
+        - name: POSTGRESQL_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: datamesh-postgres
+              key: password
+        ports:
+        - containerPort: {{ .Values.postgres.port }}
+        volumeMounts:
+        - name: postgres-storage
+          mountPath: /var/lib/pgsql/data
+      volumes:
+      - name: postgres-storage
+        {{- if .Values.pv.enabled }}
+        persistentVolumeClaim:
+          claimName: postgres-pvc
+        {{- else }}
+        emptyDir: {}
+        {{- end }}

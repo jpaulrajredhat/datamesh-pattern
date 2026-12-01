@@ -1,0 +1,100 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: trino
+  labels:
+    app: trino
+    app.kubernetes.io/part-of: trino
+    app.kubernetes.io/name: trino
+    app.kubernetes.io/component: trino
+spec:
+  replicas: {{ .Values.coordinator.replicas }}
+  selector:
+    matchLabels:
+      app: trino
+  template:
+    metadata:
+      labels:
+        app: trino
+        app.kubernetes.io/part-of: trino
+        app.kubernetes.io/name: trino
+        app.kubernetes.io/component: trino
+    spec:
+      serviceAccountName: trino-sa
+      {{- if .Values.securityContext.enabled }}
+      securityContext:
+        fsGroup: {{ .Values.securityContext.fsGroup }}
+      {{- end }}
+      containers:
+      - name: trino
+        image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+        imagePullPolicy: {{ .Values.image.pullPolicy }}
+        ports:
+        - containerPort: {{ .Values.service.port }}
+        envFrom:
+          - secretRef:
+              name: minio-credentials
+          - secretRef:
+              name: datamesh-trino
+        env:
+          - name: PG_USER
+            valueFrom:
+              secretKeyRef:
+                name: datamesh-postgres
+                key: user
+          - name: PG_PASSWORD
+            valueFrom:
+              secretKeyRef:
+                name: datamesh-postgres
+                key: password
+          {{- range $key, $value := .Values.env }}
+          - name: {{ $key }}
+            value: '{{ $value }}'
+          {{- end }}
+          {{- if .Values.keycloak.enabled }}
+          - name: JAVA_TOOL_OPTIONS
+            value: "-Djavax.net.ssl.trustStore=/etc/trino/truststore/keycloak-truststore.jks -Djavax.net.ssl.trustStorePassword=changeit"
+            {{- end }}
+        resources:
+          {{- toYaml .Values.coordinator.resources | nindent 10 }}
+        volumeMounts:
+          - name: config-volume
+            mountPath: /etc/trino
+          - name: catalog-iceberg
+            mountPath: /etc/trino/catalog
+          - name: trino-data
+            mountPath: /data/trino
+          {{- if .Values.keycloak.enabled }}
+          - name: trino-truststore
+            mountPath: /etc/trino/truststore
+            readOnly: true
+          {{- end }}
+      volumes:
+        - name: config-volume
+          configMap:
+            {{- if .Values.keycloak.enabled }}
+            name: trino-config-keycloak
+            {{- else }}
+            name: trino-config
+            {{- end }}
+            items:
+              - key: jvm.config
+                path: jvm.config
+              - key: config.properties.coordinator
+                path: config.properties
+              - key: node.properties
+                path: node.properties
+          {{- if .Values.keycloak.enabled }}
+              - key: access-control.properties
+                path: access-control.properties
+          {{- end }}
+        - name: catalog-iceberg
+          configMap:
+            name: trino-catalog
+        - name: trino-data
+          emptyDir: {}
+        {{- if .Values.keycloak.enabled }}
+        - name: trino-truststore
+          secret:
+            secretName: trino-truststore
+        {{- end }}

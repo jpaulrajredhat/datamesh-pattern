@@ -1,0 +1,31 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: trino-config
+data:
+  config.properties.coordinator: |
+    coordinator=true
+    http-server.process-forwarded=true
+    node-scheduler.include-coordinator=false
+    http-server.http.port=8080
+    discovery-server.enabled=true
+    discovery.uri=http://trino:8080
+    internal-communication.shared-secret=${ENV:TRINO_SHARED_SECRET}
+
+  config.properties.worker: |
+    coordinator=false
+    http-server.http.port=8080
+    discovery.uri=http://trino:8080
+    internal-communication.shared-secret=${ENV:TRINO_SHARED_SECRET}
+  jvm.config: |
+    -server
+    -Xmx2G
+    -XX:+UseG1GC
+  log.properties: |
+    io.trino.plugin.opa=DEBUG
+    io.trino.server.security.oauth2=DEBUG
+    io.trino.server.ui.OAuth2WebUiAuthenticationFilter=DEBUG
+    io.trino.plugin.opa.OpaHttpClient=DEBUG
+  node.properties: |
+    node.environment=production
+    node.data-dir=/data/trino

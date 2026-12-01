@@ -51,3 +51,8 @@ clusterGroup:
       namespace: keycloak
       argoProject: hub
       path: charts/all/keycloak-credentials
+    datamesh:
+      name: datamesh
+      namespace: datamesh
+      argoProject: hub
+      path: charts/all/datamesh

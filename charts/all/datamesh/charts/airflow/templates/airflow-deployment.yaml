@@ -1,0 +1,160 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: airflow
+  labels:
+    app: airflow
+    app.kubernetes.io/part-of: airflow
+    app.kubernetes.io/name: airflow
+    app.kubernetes.io/component: airflow
+spec:
+  replicas: {{ .Values.replicaCount }}
+  selector:
+    matchLabels:
+      app: airflow
+  template:
+    metadata:
+      labels:
+        app: airflow
+        app.kubernetes.io/part-of: airflow
+        app.kubernetes.io/name: airflow
+        app.kubernetes.io/component: airflow
+    spec:
+      #securityContext:
+      #  fsGroup: 1001
+      initContainers:
+        - name: init-dags
+          image: quay.io/jpaulraj_se_jboss/minio-oss-mc:v3
+          imagePullPolicy: IfNotPresent
+          command:
+            - /bin/sh
+            - -c
+            - |
+              echo "Waiting for MinIO to be ready..."
+              until mc alias set minio ${MINIO_URL} ${MINIO_ACCESS_KEY} ${MINIO_SECRET_KEY} --insecure; do
+                echo "MinIO not ready, retrying..."
+                sleep 5
+              done
+              echo "Ensuring Airflow bucket exists..."
+              mc mb --ignore-existing --insecure minio/airflow || exit 1
+              echo "Ensuring DAG prefix exists..."
+              if ! mc stat --insecure minio/airflow/dags/.keep >/dev/null 2>&1; then
+                printf '' > /tmp/airflow-dags.keep
+                mc cp --insecure /tmp/airflow-dags.keep minio/airflow/dags/.keep || exit 1
+              fi
+              echo "MinIO ready, syncing DAGs and data..."
+              mc mirror --overwrite --insecure minio/airflow/dags/ /dags || exit 1
+              # chmod -R 755 /dags
+              # chown -R airflow:root /dags
+          env:
+            - name: MINIO_URL
+              valueFrom:
+                secretKeyRef:
+                  name: minio-credentials
+                  key: S3_URL
+            - name: MINIO_ACCESS_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: minio-credentials
+                  key: AWS_ACCESS_KEY_ID
+            - name: MINIO_SECRET_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: minio-credentials
+                  key: AWS_SECRET_ACCESS_KEY
+          volumeMounts:
+            - name: airflow-dags
+              mountPath: /dags
+
+      containers:
+        - name: airflow-webserver
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          imagePullPolicy: "{{ .Values.image.pullPolicy }}"
+          args: ["webserver"]
+          env:
+            {{- range $key, $value := .Values.env }}
+            - name: {{ $key }}
+              value: '{{ $value }}'
+            {{- end }}
+          ports:
+          - containerPort: 8080
+          volumeMounts:
+            - name: airflow-dags
+              mountPath: /opt/airflow/dags
+            - name: airflow-logs
+              mountPath: /opt/airflow/logs
+
+        - name: scheduler
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          imagePullPolicy: "{{ .Values.image.pullPolicy }}"
+          args: ["bash", "-c", "exec airflow scheduler"]
+          env:
+            {{- range $key, $value := .Values.env }}
+            - name: {{ $key }}
+              value: '{{ $value }}'
+            {{- end }}
+          volumeMounts:
+            - name: airflow-dags
+              mountPath: /opt/airflow/dags
+            - name: airflow-logs
+              mountPath: /opt/airflow/logs
+
+        - name: minio-sync
+          image: quay.io/jpaulraj_se_jboss/minio-oss-mc:v3
+          imagePullPolicy: IfNotPresent
+          command:
+            - /bin/sh
+            - -c
+            - |
+              echo "Waiting for MinIO..."
+              until mc alias set minio ${MINIO_URL} ${MINIO_ACCESS_KEY} ${MINIO_SECRET_KEY} --insecure; do
+                sleep 5
+              done
+              echo "Starting continuous DAG/data sync..."
+              while true; do
+                echo "Syncing DAGs/data..."
+                if ! mc mirror --overwrite --insecure minio/airflow/dags/ /opt/airflow/dags; then
+                  echo "WARNING: DAG sync failed; retrying in 5 seconds" >&2
+                fi
+                #chmod -R 755 /opt/airflow/dags
+                #chmod -R 755 /opt/airflow/dags/data
+                # chown -R airflow:root /opt/airflow/dags
+                sleep 5
+              done
+          env:
+            - name: MINIO_URL
+              valueFrom:
+                secretKeyRef:
+                  name: minio-credentials
+                  key: S3_URL
+            - name: MINIO_ACCESS_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: minio-credentials
+                  key: AWS_ACCESS_KEY_ID
+            - name: MINIO_SECRET_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: minio-credentials
+                  key: AWS_SECRET_ACCESS_KEY
+          volumeMounts:
+            - name: airflow-dags
+              mountPath: /opt/airflow/dags
+          securityContext:
+            allowPrivilegeEscalation: false
+
+      volumes:
+        - name: airflow-dags
+          {{- if .Values.pvc.dags.enabled }}
+          persistentVolumeClaim:
+            claimName: "{{ .Values.pvc.dags.name }}"
+          {{- else }}
+          emptyDir: {}
+          {{- end }}
+        - name: airflow-logs
+          {{- if .Values.pvc.logs.enabled }}
+          persistentVolumeClaim:
+            claimName: "{{ .Values.pvc.logs.name }}"
+          {{- else }}
+          emptyDir: {}
+          {{- end }}

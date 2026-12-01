@@ -1,0 +1,23 @@
+replicaCount: 1
+
+image:
+  repository: quay.io/osclimate/osclimate-dbt
+  tag: 3.6
+  pullPolicy: IfNotPresent
+
+service:
+  type: ClusterIP
+  port: 8000
+  targetPort: 8000
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 256Mi
+  limits:
+    cpu: 500m
+    memory: 512Mi
+
+env:
+  DBT_PROJECT_DIR: /usr/app
+  DBT_PROFILES_DIR: /usr/app

@@ -1,0 +1,15 @@
+apiVersion: route.openshift.io/v1
+kind: Route
+metadata:
+  name: marquez-web
+  labels:
+    app: marquez-web
+spec:
+  to:
+    kind: Service
+    name: marquez-web
+  port:
+    targetPort: {{ .Values.marquezWeb.port }}
+  tls:
+    termination: edge
+    insecureEdgeTerminationPolicy: Allow

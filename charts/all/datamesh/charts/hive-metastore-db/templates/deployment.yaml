@@ -1,0 +1,82 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .Release.Name }}-hive-metastore-db
+  labels:
+    app: hive-metastore-db
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: hive-metastore-db
+  template:
+    metadata:
+      labels:
+        app: hive-metastore-db
+    spec:
+      containers:
+      - name: postgres
+        image: {{ .Values.image.repository }}:{{ .Values.image.tag }}
+        imagePullPolicy: {{ .Values.image.pullPolicy }}
+        ports:
+        - containerPort: 5432
+        env:
+
+
+        - name: POSTGRESQL_ADMIN_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: datamesh-hive-db
+              key: admin
+        - name: POSTGRESQL_DATABASE
+          valueFrom:
+            secretKeyRef:
+              name: datamesh-hive-db
+              key: dbname
+        - name: POSTGRESQL_USER
+          valueFrom:
+            secretKeyRef:
+              name: datamesh-hive-db
+              key: user
+        - name: POSTGRESQL_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: datamesh-hive-db
+              key: password
+
+        - name: POSTGRES_DB
+
+          valueFrom:
+
+            secretKeyRef:
+
+              name: datamesh-hive-db
+
+              key: dbname
+        - name: POSTGRES_HOST
+          value: "hive-metastore-db"
+        - name: POSTGRES_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: datamesh-hive-db
+              key: password
+        - name: POSTGRES_PORT
+          value: "5432"
+        - name: POSTGRES_USER
+          valueFrom:
+            secretKeyRef:
+              name: datamesh-hive-db
+              key: user
+        volumeMounts:
+        - mountPath: /var/lib/pgsql/data
+          name: postgres-data
+      volumes:
+      - name: postgres-data
+        {{- if .Values.persistence.enabled }}
+        persistentVolumeClaim:
+          claimName: hive-metastore-db-postgres-pvc
+        {{- else }}
+        emptyDir: {}
+        {{- end }}

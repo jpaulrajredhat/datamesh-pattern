@@ -1,0 +1,122 @@
+airflow:
+  image:
+    repository: quay.io/jpaulraj_se_jboss/airflow
+    tag: '3.3'
+    pullPolicy: IfNotPresent
+  enabled: false
+superset:
+  image:
+    repository: apache/superset
+    tag: 3.0.4
+    pullPolicy: IfNotPresent
+  enabled: false
+trino-cluster:
+  image:
+    repository: trinodb/trino
+    tag: '474'
+    pullPolicy: IfNotPresent
+  keycloak:
+    enabled: false
+  enabled: true
+  route:
+    enabled: false
+  worker:
+    replicas: 1
+jupyter:
+  image:
+    repository: quay.io/jpaulraj_se_jboss/jupyter
+    tag: '1.6'
+    pullPolicy: IfNotPresent
+  enabled: false
+marquez:
+  image:
+    repository: marquezproject/marquez
+    tag: latest
+    pullPolicy: IfNotPresent
+marquezWeb:
+  image:
+    repository: marquezproject/marquez-web
+    tag: latest
+    pullPolicy: IfNotPresent
+minio:
+  image:
+    repository: quay.io/jpaulraj_se_jboss/minio-oss
+    tag: v2
+    pullPolicy: IfNotPresent
+  enabled: true
+  persistence:
+    enabled: true
+    pvc: true
+    size: 50Gi
+    storageClass: gp3-csi
+postgres:
+  image:
+    repository: registry.redhat.io/rhel9/postgresql-16
+    tag: 1-1754433677
+    pullPolicy: IfNotPresent
+  enabled: true
+  pv:
+    enabled: true
+  postgres:
+    storage:
+      size: 20Gi
+      storageClass: gp3-csi
+postgres14:
+  image:
+    repository: postgres
+    tag: 14
+    pullPolicy: IfNotPresent
+hive-metastore:
+  image:
+    repository: quay.io/osclimate/hive-metastore
+    tag: latest
+    pullPolicy: IfNotPresent
+  enabled: true
+hive-metastore-db:
+  image:
+    repository: registry.redhat.io/rhel9/postgresql-16
+    tag: 1-1754433677
+    pullPolicy: IfNotPresent
+  enabled: true
+  persistence:
+    enabled: true
+    size: 20Gi
+    storageClass: gp3-csi
+postgresMarquez:
+  image:
+    repository: quay.io/osclimate/postgresql-13
+    tag: 1-101
+    pullPolicy: IfNotPresent
+supersetpostgres:
+  image:
+    repository: quay.io/osclimate/postgresql-13
+    tag: 1-101
+    pullPolicy: IfNotPresent
+dbt:
+  image:
+    repository: quay.io/osclimate/osclimate-dbt
+    tag: '3.6'
+    pullPolicy: IfNotPresent
+  enabled: false
+mlflow:
+  image:
+    repository: quay.io/jpaulraj_se_jboss/mlflow
+    tag: '1.0'
+    pullPolicy: IfNotPresent
+  enabled: false
+opal:
+  enabled: true
+  policyRepo:
+    url: https://github.com/jpaulrajredhat/opa-policies.git
+    branch: main
+  server:
+    image: permitio/opal-server:latest
+    port: 7002
+  client:
+    image: permitio/opal-client:latest
+    opaPort: 8181
+    serverUrl: http://opal-server:7002
+datalineage:
+  enabled: false
+spark-standalone:
+  enabled: false
