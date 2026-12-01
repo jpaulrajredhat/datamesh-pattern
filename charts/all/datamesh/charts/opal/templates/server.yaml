@@ -15,6 +15,8 @@ spec:
           emptyDir: {}
         - name: opal-jwks
           emptyDir: {}
+        - name: opal-policy-repo
+          emptyDir: {}
       containers:
         - name: opal-server
           image: {{ .Values.server.image | quote }}
@@ -24,11 +26,15 @@ spec:
               mountPath: /tmp/opal-home
             - name: opal-jwks
               mountPath: /opal/jwks_dir
+            - name: opal-policy-repo
+              mountPath: /tmp/opal-policy-repo
           env:
             - name: HOME
               value: /tmp/opal-home
             - name: XDG_RUNTIME_DIR
               value: /tmp/opal-home
+            - name: OPAL_POLICY_REPO_CLONE_PATH
+              value: /tmp/opal-policy-repo
             - name: OPAL_POLICY_REPO_URL
               value: {{ .Values.policyRepo.url | quote }}
             - name: OPAL_POLICY_REPO_MAIN_BRANCH
