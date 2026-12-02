@@ -1,4 +1,6 @@
 airflow:
+  dagSync:
+    enabled: true
   image:
     repository: quay.io/jpaulraj_se_jboss/airflow
     tag: '3.3'
