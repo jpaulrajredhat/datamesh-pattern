@@ -1,0 +1,41 @@
+{{- if .Values.connections.enabled }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: airflow-connection-backend
+data:
+  datamesh_connections.py: |
+    from pathlib import Path
+    import json
+    from airflow.secrets import BaseSecretsBackend
+    from airflow.models.connection import Connection
+    
+    
+    class DatameshBackend(BaseSecretsBackend):
+        def __init__(self, postgres=None, minio=None, **kwargs):
+            super().__init__(**kwargs)
+            self.postgres = postgres or {}
+            self.minio = minio or {}
+    
+        @staticmethod
+        def read(group, key):
+            return (Path('/opt/datamesh/connection-secrets') / group / key).read_text()
+    
+        def get_connection(self, conn_id):
+            p = self.postgres
+            m = self.minio
+            if p.get('enabled') and conn_id == p['connectionId']:
+                return Connection(conn_id=conn_id, conn_type='postgres',
+                                  host=p['host'], port=int(p['port']),
+                                  schema=self.read('postgres', 'dbname'),
+                                  login=self.read('postgres', 'user'),
+                                  password=self.read('postgres', 'password'))
+            if m.get('enabled') and conn_id == m['connectionId']:
+                return Connection(conn_id=conn_id, conn_type='aws',
+                                  login=self.read('minio', 'AWS_ACCESS_KEY_ID'),
+                                  password=self.read('minio', 'AWS_SECRET_ACCESS_KEY'),
+                                  extra=json.dumps({'endpoint_url': self.read('minio', 'S3_URL'),
+                                                    'region_name': m['region'],
+                                                    'config_kwargs': {'s3': {'addressing_style': 'path'}}}))
+            return None
+{{- end }}

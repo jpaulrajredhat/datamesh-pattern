@@ -28,3 +28,17 @@ dagSync:
   prefix: dags/
   secretName: minio-credentials
   delete: false
+
+connections:
+  enabled: false
+  postgres:
+    enabled: true
+    connectionId: postgres_database_conn
+    host: postgres.datamesh.svc.cluster.local
+    port: 5432
+    secretName: datamesh-postgres
+  minio:
+    enabled: true
+    connectionId: aws_default
+    secretName: minio-credentials
+    region: us-east-1
