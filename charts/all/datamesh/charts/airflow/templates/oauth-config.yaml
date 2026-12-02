@@ -15,7 +15,7 @@ data:
     AUTH_ROLES_MAPPING = {
         "/datamesh-admin": ["Admin"],
         "/mortgage": ["Viewer"],
-        "/fraud/US": ["Viewer"],
+        "/fraud/NA": ["Viewer"],
         "/fraud/EU": ["Viewer"],
         "/fraud/APAC": ["Viewer"],
     }

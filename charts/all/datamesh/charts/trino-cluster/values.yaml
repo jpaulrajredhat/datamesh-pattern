@@ -71,6 +71,6 @@ groupSync:
   groups:
     - /datamesh-admin
     - /mortgage
-    - /fraud/US
+    - /fraud/NA
     - /fraud/EU
     - /fraud/APAC
