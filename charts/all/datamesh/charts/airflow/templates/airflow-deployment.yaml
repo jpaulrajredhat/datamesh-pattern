@@ -38,7 +38,15 @@ spec:
               secretKeyRef: {name: datamesh-airflow, key: admin_password}
         volumeMounts:
           {{- include "airflow.mounts" . | nindent 10 }}
+      {{- if .Values.dagSync.enabled }}
+      - name: dag-sync-initial
+        {{- include "airflow.dagSyncContainer" (dict "root" . "mode" "initial") | nindent 8 }}
+      {{- end }}
       containers:
+      {{- if .Values.dagSync.enabled }}
+      - name: dag-sync
+        {{- include "airflow.dagSyncContainer" (dict "root" . "mode" "continuous") | nindent 8 }}
+      {{- end }}
       {{- range $name := list "webserver" "scheduler" }}
       - name: {{ $name }}
         image: "{{ $.Values.image.repository }}:{{ $.Values.image.tag }}"

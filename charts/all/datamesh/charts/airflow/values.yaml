@@ -19,3 +19,12 @@ sso:
   enabled: false
   issuer: ""
   clientId: airflow
+
+dagSync:
+  enabled: false
+  intervalSeconds: 60
+  image: public.ecr.aws/aws-cli/aws-cli:2.27.49
+  bucket: airflow
+  prefix: dags/
+  secretName: minio-credentials
+  delete: false
