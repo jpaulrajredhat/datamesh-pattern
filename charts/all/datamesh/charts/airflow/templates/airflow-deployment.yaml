@@ -10,6 +10,9 @@ spec:
     metadata:
       labels: {app: airflow}
       annotations:
+        {{- if .Values.connections.enabled }}
+        checksum/connections: {{ include (print $.Template.BasePath "/connection-backend.yaml") . | sha256sum }}
+        {{- end }}
         checksum/smoke: {{ include (print $.Template.BasePath "/smoke.yaml") . | sha256sum }}
         {{- if .Values.sso.enabled }}
         checksum/oauth: {{ include (print $.Template.BasePath "/oauth-config.yaml") . | sha256sum }}
@@ -62,6 +65,12 @@ spec:
         {{- end }}
         env:
           {{- include "airflow.env" $ | nindent 10 }}
+          {{- if $.Values.connections.enabled }}
+          - {name: PYTHONPATH, value: /opt/datamesh/connection-backend}
+          - {name: AIRFLOW__SECRETS__BACKEND, value: datamesh_connections.DatameshBackend}
+          - name: AIRFLOW__SECRETS__BACKEND_KWARGS
+            value: {{ dict "postgres" $.Values.connections.postgres "minio" $.Values.connections.minio | toJson | quote }}
+          {{- end }}
           {{- if and (eq $name "webserver") $.Values.sso.enabled }}
           - {name: AIRFLOW__WEBSERVER__CONFIG_FILE, value: /opt/airflow/oauth/webserver_config.py}
           - {name: AIRFLOW__WEBSERVER__ENABLE_PROXY_FIX, value: "True"}
@@ -75,6 +84,15 @@ spec:
           {{- end }}
         volumeMounts:
           {{- include "airflow.mounts" $ | nindent 10 }}
+          {{- if $.Values.connections.enabled }}
+          - {name: connection-backend, mountPath: /opt/datamesh/connection-backend, readOnly: true}
+          {{- if $.Values.connections.postgres.enabled }}
+          - {name: connection-postgres, mountPath: /opt/datamesh/connection-secrets/postgres, readOnly: true}
+          {{- end }}
+          {{- if $.Values.connections.minio.enabled }}
+          - {name: connection-minio, mountPath: /opt/datamesh/connection-secrets/minio, readOnly: true}
+          {{- end }}
+          {{- end }}
           {{- if and (eq $name "webserver") $.Values.sso.enabled }}
           - {name: oauth-config, mountPath: /opt/airflow/oauth, readOnly: true}
           {{- end }}
@@ -86,6 +104,28 @@ spec:
         {{- end }}
       {{- end }}
       volumes:
+      {{- if .Values.connections.enabled }}
+      - name: connection-backend
+        configMap: {name: airflow-connection-backend}
+      {{- if .Values.connections.postgres.enabled }}
+      - name: connection-postgres
+        secret:
+          secretName: {{ .Values.connections.postgres.secretName | quote }}
+          items:
+          - {key: user, path: user}
+          - {key: password, path: password}
+          - {key: dbname, path: dbname}
+      {{- end }}
+      {{- if .Values.connections.minio.enabled }}
+      - name: connection-minio
+        secret:
+          secretName: {{ .Values.connections.minio.secretName | quote }}
+          items:
+          - {key: AWS_ACCESS_KEY_ID, path: AWS_ACCESS_KEY_ID}
+          - {key: AWS_SECRET_ACCESS_KEY, path: AWS_SECRET_ACCESS_KEY}
+          - {key: S3_URL, path: S3_URL}
+      {{- end }}
+      {{- end }}
       {{- if .Values.sso.enabled }}
       - name: oauth-config
         configMap: {name: airflow-oauth-config}

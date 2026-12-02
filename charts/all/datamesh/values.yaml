@@ -1,4 +1,6 @@
 airflow:
+  connections:
+    enabled: true
   dagSync:
     enabled: true
   image:
