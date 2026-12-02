@@ -37,13 +37,13 @@ trino-cluster:
     host: trino.apps.ocp.7mwmt.sandbox5169.opentlc.com
   securityGroups:
     "/datamesh-admin":
-    - "mesh-admin"
+    - "17d3139c-0a97-4d4d-917c-b85061c666ed"
     "/mortgage":
-    - "mortgage-user"
+    - "4d24f66a-6641-4f36-86b8-f604a8a8ce81"
     "/fraud/US":
-    - "fraud-us-user"
+    - "962142d9-1e88-4c47-b9d8-a04fcb33d284"
     "/fraud/EU":
-    - "fraud-eu-user"
+    - "70154ed4-16cf-479f-afb1-a7fe2c13ae14"
   worker:
     replicas: 1
 jupyter:
