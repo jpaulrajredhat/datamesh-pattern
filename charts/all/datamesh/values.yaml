@@ -34,6 +34,7 @@ trino-cluster:
     pullPolicy: IfNotPresent
   keycloak:
     enabled: true
+    notebookJwtEnabled: true
     issuer: https://sso.apps.ocp.7mwmt.sandbox5169.opentlc.com/realms/data-product-hub
   enabled: true
   route:
@@ -55,8 +56,11 @@ jupyter:
     enabled: false
   hub:
     enabled: true
-    notebookImage: quay.io/jpaulraj_se_jboss/datamesh-jupyter-singleuser:7c2
+    notebookImage: quay.io/jpaulraj_se_jboss/datamesh-jupyter-singleuser:7e5
 
+    datameshAuth:
+      enabled: true
+      trinoHost: trino.apps.ocp.7mwmt.sandbox5169.opentlc.com
     workspaceInitialization:
       enabled: true
 marquez:

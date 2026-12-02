@@ -41,6 +41,10 @@ spec:
       remoteRef: {key: datamesh/jupyterhub, property: client_secret}
     - secretKey: HUB_COOKIE_SECRET
       remoteRef: {key: datamesh/jupyterhub, property: cookie_secret}
+{{- if .Values.hub.datameshAuth.enabled }}
+    - secretKey: JUPYTERHUB_CRYPT_KEY
+      remoteRef: {key: datamesh/jupyterhub-auth-state, property: crypt_key}
+{{- end }}
     - secretKey: CONFIGPROXY_AUTH_TOKEN
       remoteRef: {key: datamesh/jupyterhub, property: proxy_token}
 ---

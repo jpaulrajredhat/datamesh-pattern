@@ -20,7 +20,15 @@ data:
     http-server.http.port=8080
     discovery.uri=http://trino:8080
     web-ui.authentication.type=oauth2
+{{- if .Values.keycloak.notebookJwtEnabled }}
+    http-server.authentication.type=jwt,oauth2
+    http-server.authentication.jwt.key-file={{ .Values.keycloak.issuer }}/protocol/openid-connect/certs
+    http-server.authentication.jwt.required-issuer={{ .Values.keycloak.issuer }}
+    http-server.authentication.jwt.required-audience=trino
+    http-server.authentication.jwt.principal-field=sub
+{{- else }}
     http-server.authentication.type=oauth2
+{{- end }}
     http-server.authentication.oauth2.issuer={{ required "keycloak issuer required" .Values.keycloak.issuer }}
     http-server.authentication.oauth2.client-id=trino
     http-server.authentication.oauth2.client-secret=${ENV:TRINO_OAUTH_CLIENT_SECRET}
