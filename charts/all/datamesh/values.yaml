@@ -39,7 +39,7 @@ trino-cluster:
     "/datamesh-admin":
     - "mesh-admin"
     "/mortgage":
-    - "mortgage-userD"
+    - "mortgage-user"
     "/fraud/US":
     - "fraud-us-user"
     "/fraud/EU":
@@ -56,6 +56,10 @@ jupyter:
     enabled: true
   hub:
     enabled: true
+    notebookImage: quay.io/jpaulraj_se_jboss/datamesh-jupyter-singleuser:7c2
+
+    workspaceInitialization:
+      enabled: true
 marquez:
   image:
     repository: marquezproject/marquez
