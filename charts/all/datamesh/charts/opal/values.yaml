@@ -1,6 +1,7 @@
 policyRepo:
   url: https://github.com/jpaulrajredhat/opa-policies.git
   branch: main
+  pollingIntervalSeconds: 60
 server:
   image: permitio/opal-server:latest
   port: 7002

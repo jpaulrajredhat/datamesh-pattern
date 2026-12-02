@@ -39,6 +39,8 @@ spec:
               value: {{ .Values.policyRepo.url | quote }}
             - name: OPAL_POLICY_REPO_MAIN_BRANCH
               value: {{ .Values.policyRepo.branch | quote }}
+            - name: OPAL_POLICY_REPO_POLLING_INTERVAL
+              value: {{ .Values.policyRepo.pollingIntervalSeconds | toString | quote }}
             - name: OPAL_DATA_CONFIG_SOURCES
               value: '{"config":{"entries":[]}}'
           ports:
