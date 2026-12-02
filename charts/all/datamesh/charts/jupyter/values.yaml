@@ -27,7 +27,7 @@ hub:
   proxyImage: quay.io/jupyterhub/configurable-http-proxy:4.6.3
   storageClass: gp3-csi
   workspaceSize: 10Gi
-  allowedGroups: [/datamesh-admin, /mortgage, /fraud/US, /fraud/EU, /fraud/APAC]
+  allowedGroups: [/datamesh-admin, /mortgage, /fraud/NA, /fraud/EU, /fraud/APAC]
   datameshAuth:
     enabled: false
     trinoHost: trino.apps.ocp.7mwmt.sandbox5169.opentlc.com
