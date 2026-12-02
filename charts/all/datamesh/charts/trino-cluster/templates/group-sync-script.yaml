@@ -1,0 +1,71 @@
+{{- if and .Values.keycloak.enabled .Values.groupSync.enabled }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: trino-group-sync-script
+data:
+  sync.py: |
+    import json, os, time, urllib.request, urllib.parse, uuid, tempfile
+    from pathlib import Path
+    issuer = os.environ['ISSUER'].rstrip('/')
+    base, realm = issuer.rsplit('/realms/', 1)
+    root = base + '/admin/realms/' + urllib.parse.quote(realm, safe='')
+    groups = json.loads(os.environ['GROUPS'])
+    interval = int(os.environ['INTERVAL'])
+    max_stale = int(os.environ['MAX_STALE'])
+    assert issuer.startswith('https://') and 0 < interval < max_stale
+    
+    def request(url, token=None, form=None):
+        headers = {'Accept': 'application/json'}
+        if token: headers['Authorization'] = 'Bearer ' + token
+        data = None if form is None else urllib.parse.urlencode(form).encode()
+        with urllib.request.urlopen(urllib.request.Request(url, data=data, headers=headers), timeout=10) as response:
+            return json.load(response)
+    
+    def pages(path, token):
+        first = 0
+        while True:
+            batch = request(root + path + ('&' if '?' in path else '?') + urllib.parse.urlencode({'first': first, 'max': 100}), token)
+            if not isinstance(batch, list): raise ValueError('Invalid page')
+            yield from batch
+            if not batch: break
+            first += len(batch)
+            if first > 100000: raise ValueError('Pagination limit')
+    
+    def snapshot():
+        token = request(issuer + '/protocol/openid-connect/token', form={'grant_type':'client_credentials','client_id':os.environ['CLIENT_ID'],'client_secret':os.environ['CLIENT_SECRET']})['access_token']
+        lines = []
+        for group in sorted(set(groups)):
+            if not group.startswith('/') or any(c in group for c in ':,\n\r'): raise ValueError('Invalid group')
+            obj = request(root + '/group-by-path/' + urllib.parse.quote(group.lstrip('/'), safe='/'), token)
+            if obj['path'] != group: raise ValueError('Group path mismatch')
+            users = set()
+            for user in pages('/groups/' + urllib.parse.quote(obj['id'], safe='') + '/members', token):
+                if user.get('enabled') is True: users.add(str(uuid.UUID(user['id'])))
+            if users: lines.append(group + ':' + ','.join(sorted(users)))
+        return '\n'.join(lines) + ('\n' if lines else '')
+    
+    def publish(content):
+        fd, name = tempfile.mkstemp(dir='/groups')
+        try:
+            with os.fdopen(fd, 'w') as f: f.write(content)
+            os.chmod(name, 0o644)
+            os.replace(name, '/groups/groups.txt')
+        finally:
+            if os.path.exists(name): os.unlink(name)
+    
+    # Clear previous grants on sidecar restart. A failed snapshot never publishes partial data.
+    publish('')
+    last = None
+    while True:
+        try:
+            content = snapshot()
+            publish(content)
+            last = time.monotonic()
+            print('Group snapshot synchronized', flush=True)
+        except Exception as exc:
+            print('Group synchronization failed: ' + type(exc).__name__, flush=True)
+            if last is None or time.monotonic() - last >= max_stale:
+                publish('')
+        time.sleep(interval)
+{{- end }}

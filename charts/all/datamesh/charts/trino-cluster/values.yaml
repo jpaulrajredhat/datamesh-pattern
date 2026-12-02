@@ -60,3 +60,16 @@ keycloak:
   clientId: trino
 opa:
   enabled: true
+
+groupSync:
+  enabled: false
+  image: registry.access.redhat.com/ubi9/python-311:latest
+  intervalSeconds: 60
+  maxStaleSeconds: 180
+  clientId: trino-group-sync
+  groups:
+    - /datamesh-admin
+    - /mortgage
+    - /fraud/US
+    - /fraud/EU
+    - /fraud/APAC
