@@ -31,6 +31,7 @@
 
 {{- define "airflow.dagSyncContainer" -}}
 {{- $mode := .mode -}}
+{{- $root := .root -}}
 {{- with .root }}
 image: {{ .Values.dagSync.image | quote }}
 command: [/bin/sh, -ec]
@@ -64,7 +65,7 @@ env:
 {{- range $key := list "AWS_ACCESS_KEY_ID" "AWS_SECRET_ACCESS_KEY" "S3_URL" }}
 - name: {{ $key }}
   valueFrom:
-    secretKeyRef: {name: {{ $.Values.dagSync.secretName | quote }}, key: {{ $key }}}
+    secretKeyRef: {name: {{ $root.Values.dagSync.secretName | quote }}, key: {{ $key }}}
 {{- end }}
 volumeMounts:
 - {name: dags, mountPath: /opt/airflow/dags}
