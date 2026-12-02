@@ -66,6 +66,9 @@ marquezWeb:
     tag: latest
     pullPolicy: IfNotPresent
 minio:
+  route:
+    apiEnabled: true
+    consoleEnabled: true
   image:
     repository: quay.io/jpaulraj_se_jboss/minio-oss
     tag: v2
