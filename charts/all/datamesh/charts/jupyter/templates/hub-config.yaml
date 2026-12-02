@@ -1,0 +1,66 @@
+{{- if .Values.hub.enabled }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: datamesh-jupyterhub-config
+data:
+  jupyterhub_config.py: |
+    import os
+    from oauthenticator.generic import GenericOAuthenticator
+    from kubespawner import KubeSpawner
+    c = get_config()
+    issuer = {{ .Values.hub.issuer | quote }}
+    c.JupyterHub.authenticator_class = GenericOAuthenticator
+    c.GenericOAuthenticator.client_id = {{ .Values.hub.clientId | quote }}
+    c.GenericOAuthenticator.client_secret = os.environ["OAUTH_CLIENT_SECRET"]
+    c.GenericOAuthenticator.oauth_callback_url = "https://{{ .Values.hub.host }}/hub/oauth_callback"
+    c.GenericOAuthenticator.authorize_url = issuer + "/protocol/openid-connect/auth"
+    c.GenericOAuthenticator.token_url = issuer + "/protocol/openid-connect/token"
+    c.GenericOAuthenticator.userdata_url = issuer + "/protocol/openid-connect/userinfo"
+    c.GenericOAuthenticator.scope = ["openid", "profile", "email"]
+    c.GenericOAuthenticator.username_claim = "sub"
+    c.GenericOAuthenticator.manage_groups = True
+    c.GenericOAuthenticator.auth_state_groups_key = "oauth_user.groups"
+    c.GenericOAuthenticator.allowed_groups = set({{ .Values.hub.allowedGroups | toJson }})
+    c.GenericOAuthenticator.admin_groups = {"/datamesh-admin"}
+    c.GenericOAuthenticator.allow_all = False
+    c.GenericOAuthenticator.allow_existing_users = False
+    c.GenericOAuthenticator.refresh_pre_spawn = True
+    c.JupyterHub.spawner_class = KubeSpawner
+    c.JupyterHub.bind_url = "http://0.0.0.0:8000"
+    c.JupyterHub.hub_bind_url = "http://0.0.0.0:8081"
+    c.JupyterHub.hub_connect_url = "http://datamesh-jupyterhub:8081"
+    c.ConfigurableHTTPProxy.should_start = False
+    c.ConfigurableHTTPProxy.api_url = "http://datamesh-jupyterhub-proxy:8001"
+    c.JupyterHub.db_url = "sqlite:////data/jupyterhub.sqlite"
+    c.JupyterHub.cookie_secret = bytes.fromhex(os.environ["HUB_COOKIE_SECRET"])
+    c.JupyterHub.admin_access = False
+    c.KubeSpawner.namespace = os.environ["POD_NAMESPACE"]
+    c.KubeSpawner.image = {{ .Values.hub.notebookImage | quote }}
+    c.KubeSpawner.cmd = ["jupyterhub-singleuser"]
+    c.KubeSpawner.default_url = "/lab"
+    c.KubeSpawner.notebook_dir = "/workspace"
+    c.KubeSpawner.working_dir = "/workspace"
+    c.KubeSpawner.environment = {"HOME": "/workspace", "JUPYTER_RUNTIME_DIR": "/tmp/jupyter-runtime", "JUPYTER_CONFIG_DIR": "/tmp/jupyter-config"}
+    c.KubeSpawner.uid = None
+    c.KubeSpawner.gid = None
+    c.KubeSpawner.fs_gid = None
+    c.KubeSpawner.privileged = False
+    c.KubeSpawner.allow_privilege_escalation = False
+    c.KubeSpawner.container_security_context = {"capabilities": {"drop": ["ALL"]}, "runAsNonRoot": True}
+    c.KubeSpawner.pod_security_context = {"seccompProfile": {"type": "RuntimeDefault"}}
+    c.KubeSpawner.automount_service_account_token = False
+    c.KubeSpawner.extra_labels = {"datamesh-component": "jupyter-singleuser"}
+    c.KubeSpawner.storage_pvc_ensure = True
+    c.KubeSpawner.storage_class = {{ .Values.hub.storageClass | quote }}
+    c.KubeSpawner.storage_capacity = {{ .Values.hub.workspaceSize | quote }}
+    c.KubeSpawner.pvc_name_template = "jupyterhub-workspace-{username}"
+    c.KubeSpawner.volumes = [{"name": "workspace", "persistentVolumeClaim": {"claimName": "{pvc_name}"}}]
+    c.KubeSpawner.volume_mounts = [{"name": "workspace", "mountPath": "/workspace"}]
+    c.KubeSpawner.cpu_guarantee = 1
+    c.KubeSpawner.cpu_limit = 2
+    c.KubeSpawner.mem_guarantee = "2G"
+    c.KubeSpawner.mem_limit = "4G"
+    c.KubeSpawner.start_timeout = 600
+    c.KubeSpawner.delete_pvc = False
+{{- end }}
