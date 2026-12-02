@@ -15,6 +15,9 @@ spec:
   template:
     metadata:
       annotations:
+        {{- if and .Values.keycloak.enabled .Values.groupSync.enabled }}
+        checksum/group-sync: {{ include (print $.Template.BasePath "/group-sync-script.yaml") . | sha256sum }}
+        {{- end }}
         checksum/security-config: {{ include (print $.Template.BasePath "/configmap-keycloak-config.yaml") . | sha256sum }}
       labels:
         app: trino
@@ -26,6 +29,48 @@ spec:
       {{- if .Values.securityContext.enabled }}
       securityContext:
         fsGroup: {{ .Values.securityContext.fsGroup }}
+      {{- end }}
+      {{- if and .Values.keycloak.enabled .Values.groupSync.enabled }}
+      initContainers:
+      - name: group-sync
+        restartPolicy: Always
+        image: {{ .Values.groupSync.image | quote }}
+        command: [python3, -u, /sync/sync.py]
+        env:
+        - name: ISSUER
+          value: {{ .Values.keycloak.issuer | quote }}
+        - name: CLIENT_ID
+          value: {{ .Values.groupSync.clientId | quote }}
+        - name: CLIENT_SECRET
+          valueFrom:
+            secretKeyRef:
+              name: trino-group-sync
+              key: client-secret
+        - name: GROUPS
+          value: {{ .Values.groupSync.groups | toJson | quote }}
+        - name: INTERVAL
+          value: {{ .Values.groupSync.intervalSeconds | quote }}
+        - name: MAX_STALE
+          value: {{ .Values.groupSync.maxStaleSeconds | quote }}
+        securityContext:
+          runAsNonRoot: true
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop: [ALL]
+        resources:
+          requests: {cpu: 50m, memory: 64Mi}
+          limits: {cpu: 250m, memory: 128Mi}
+        startupProbe:
+          exec:
+            command: [python3, -c, "import os; assert os.path.isfile('/groups/groups.txt')"]
+          periodSeconds: 5
+          failureThreshold: 60
+        volumeMounts:
+        - name: trino-groups
+          mountPath: /groups
+        - name: group-sync-script
+          mountPath: /sync
+          readOnly: true
       {{- end }}
       containers:
       - name: trino
@@ -102,6 +147,13 @@ spec:
           emptyDir: {}
         {{- if .Values.keycloak.enabled }}
         - name: trino-groups
+          {{- if .Values.groupSync.enabled }}
+          emptyDir: {}
+        - name: group-sync-script
+          configMap:
+            name: trino-group-sync-script
+          {{- else }}
           configMap:
             name: trino-security-groups
+          {{- end }}
         {{- end }}
