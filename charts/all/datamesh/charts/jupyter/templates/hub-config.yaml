@@ -57,6 +57,16 @@ data:
     c.KubeSpawner.pvc_name_template = "jupyterhub-workspace-{username}"
     c.KubeSpawner.volumes = [{"name": "workspace", "persistentVolumeClaim": {"claimName": "{pvc_name}"}}]
     c.KubeSpawner.volume_mounts = [{"name": "workspace", "mountPath": "/workspace"}]
+{{- if .Values.hub.workspaceInitialization.enabled }}
+    c.KubeSpawner.init_containers = [{
+        "name": "seed-workspace",
+        "image": {{ .Values.hub.notebookImage | quote }},
+        "command": ["/opt/conda/bin/python", "/opt/datamesh/seed-workspace.py"],
+        "volumeMounts": [{"name": "workspace", "mountPath": "/workspace"}],
+        "securityContext": {"runAsNonRoot": True, "allowPrivilegeEscalation": False, "capabilities": {"drop": ["ALL"]}},
+        "resources": {"requests": {"cpu": "50m", "memory": "64Mi"}, "limits": {"cpu": "250m", "memory": "128Mi"}},
+    }]
+{{- end }}
     c.KubeSpawner.cpu_guarantee = 1
     c.KubeSpawner.cpu_limit = 2
     c.KubeSpawner.mem_guarantee = "2G"
