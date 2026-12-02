@@ -1,3 +1,4 @@
+{{- if .Values.standalone.enabled }}
 apiVersion: v1
 kind: Service
 metadata:
@@ -12,3 +13,4 @@ spec:
       targetPort: {{ .Values.service.port }}
       protocol: TCP
   type: {{ .Values.service.type }}
+{{- end }}
