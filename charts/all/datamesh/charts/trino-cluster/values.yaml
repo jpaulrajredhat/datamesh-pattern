@@ -58,6 +58,7 @@ keycloak:
   tokenUrl: https://sso.apps.ocp.2xn6j.sandbox3050.opentlc.com/realms/sovereign/protocol/openid-connect/token
   jwksUrl: https://sso.apps.ocp.2xn6j.sandbox3050.opentlc.com/realms/sovereign/protocol/openid-connect/certs
   clientId: trino
+  notebookJwtEnabled: false
 opa:
   enabled: true
 

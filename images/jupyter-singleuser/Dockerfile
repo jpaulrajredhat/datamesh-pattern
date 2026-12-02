@@ -15,4 +15,6 @@ RUN mkdir -p /opt/datamesh/notebooks \
     && chmod 644 /opt/datamesh/notebooks/*.ipynb
 COPY seed-workspace.py /opt/datamesh/seed-workspace.py
 RUN chmod 644 /opt/datamesh/seed-workspace.py
+COPY datamesh.py /opt/conda/lib/python3.11/site-packages/datamesh.py
+RUN chmod 644 /opt/conda/lib/python3.11/site-packages/datamesh.py
 USER 1001

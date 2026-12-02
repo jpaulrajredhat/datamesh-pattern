@@ -26,6 +26,66 @@ data:
     c.GenericOAuthenticator.allow_all = False
     c.GenericOAuthenticator.allow_existing_users = False
     c.GenericOAuthenticator.refresh_pre_spawn = True
+{{- if .Values.hub.datameshAuth.enabled }}
+    c.GenericOAuthenticator.enable_auth_state = True
+    import asyncio
+    import hmac
+    import time
+    import json
+    import base64
+    from tornado import web
+    from jupyterhub.apihandlers.base import APIHandler
+    from jupyterhub.user import User
+
+    _locks = {}
+
+    def claims(token):
+        part = token.split('.')[1]
+        return json.loads(base64.urlsafe_b64decode(part + '=' * (-len(part) % 4)))
+
+    class DatameshTokenHandler(APIHandler):
+        @web.authenticated
+        async def post(self):
+            self.set_header('Cache-Control', 'no-store')
+            user = self.current_user
+            if not self.token_authenticated or not isinstance(user, User):
+                raise web.HTTPError(403)
+            supplied = self.request.headers.get('Authorization', '').partition(' ')[2]
+            # Only the running user's notebook server token, not arbitrary API tokens.
+            if not supplied or not any(s.ready and s.api_token and hmac.compare_digest(supplied, s.api_token) for s in user.spawners.values()):
+                raise web.HTTPError(403)
+            async with _locks.setdefault(user.name, asyncio.Lock()):
+                state = await user.get_auth_state()
+                if not state:
+                    raise web.HTTPError(401, 'Sign in to JupyterHub again')
+                token = state.get('access_token', '')
+                try:
+                    expires = claims(token)['exp']
+                except (ValueError, KeyError, IndexError, TypeError):
+                    raise web.HTTPError(401, 'Missing access token')
+                if expires <= time.time() + 60:
+                    refreshed = await self.authenticator.refresh_user(user, self)
+                    if not refreshed:
+                        raise web.HTTPError(401, 'Sign in to JupyterHub again')
+                    if isinstance(refreshed, dict):
+                        if refreshed.get('name', user.name) != user.name:
+                            raise web.HTTPError(403)
+                        if 'auth_state' in refreshed:
+                            await user.save_auth_state(refreshed['auth_state'])
+                    state = await user.get_auth_state() or {}
+                    token = state.get('access_token', '')
+                try:
+                    payload = claims(token)
+                    audience = payload.get('aud', [])
+                    if isinstance(audience, str):
+                        audience = [audience]
+                    if payload['sub'] != user.name or 'trino' not in audience or payload['exp'] <= time.time() + 5:
+                        raise ValueError()
+                except (ValueError, KeyError, IndexError, TypeError):
+                    raise web.HTTPError(401, 'Trino audience or token lifetime invalid; sign in again')
+                self.finish({'access_token': token, 'expires_at': payload['exp']})
+    c.JupyterHub.extra_handlers = [(r"/api/datamesh-token", DatameshTokenHandler)]
+{{- end }}
     c.JupyterHub.spawner_class = KubeSpawner
     c.JupyterHub.bind_url = "http://0.0.0.0:8000"
     c.JupyterHub.hub_bind_url = "http://0.0.0.0:8081"
@@ -42,6 +102,9 @@ data:
     c.KubeSpawner.notebook_dir = "/workspace"
     c.KubeSpawner.working_dir = "/workspace"
     c.KubeSpawner.environment = {"HOME": "/workspace", "JUPYTER_RUNTIME_DIR": "/tmp/jupyter-runtime", "JUPYTER_CONFIG_DIR": "/tmp/jupyter-config"}
+{{- if .Values.hub.datameshAuth.enabled }}
+    c.KubeSpawner.environment.update({"DATAMESH_HUB_URL": "https://{{ .Values.hub.host }}", "DATAMESH_TRINO_HOST": {{ .Values.hub.datameshAuth.trinoHost | quote }}})
+{{- end }}
     c.KubeSpawner.uid = None
     c.KubeSpawner.gid = None
     c.KubeSpawner.fs_gid = None
