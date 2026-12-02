@@ -14,3 +14,15 @@ route:
 resources:
   requests: {cpu: 1, memory: 2Gi}
   limits: {cpu: 2, memory: 4Gi}
+
+hub:
+  enabled: false
+  host: jupyterhub-datamesh.apps.ocp.7mwmt.sandbox5169.opentlc.com
+  issuer: https://sso.apps.ocp.7mwmt.sandbox5169.opentlc.com/realms/data-product-hub
+  clientId: jupyterhub
+  image: quay.io/jpaulraj_se_jboss/datamesh-jupyterhub:7c
+  notebookImage: quay.io/jpaulraj_se_jboss/datamesh-jupyter-singleuser:7c
+  proxyImage: quay.io/jupyterhub/configurable-http-proxy:4.6.3
+  storageClass: gp3-csi
+  workspaceSize: 10Gi
+  allowedGroups: [/datamesh-admin, /mortgage, /fraud/US, /fraud/EU, /fraud/APAC]

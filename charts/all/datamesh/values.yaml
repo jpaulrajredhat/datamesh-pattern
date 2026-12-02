@@ -54,6 +54,8 @@ jupyter:
   enabled: true
   route:
     enabled: true
+  hub:
+    enabled: true
 marquez:
   image:
     repository: marquezproject/marquez

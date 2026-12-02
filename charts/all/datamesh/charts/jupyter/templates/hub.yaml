@@ -1,0 +1,183 @@
+{{- if .Values.hub.enabled }}
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: datamesh-jupyterhub
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: datamesh-jupyterhub
+rules:
+  - apiGroups: [""]
+    resources: [pods, persistentvolumeclaims]
+    verbs: [get, list, watch, create, delete, patch]
+  - apiGroups: [""]
+    resources: [events]
+    verbs: [get, list, watch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: datamesh-jupyterhub
+subjects:
+  - kind: ServiceAccount
+    name: datamesh-jupyterhub
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: datamesh-jupyterhub
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: datamesh-jupyterhub
+spec:
+  refreshInterval: 1m
+  secretStoreRef: {name: openbao, kind: SecretStore}
+  target: {name: datamesh-jupyterhub, creationPolicy: Owner, deletionPolicy: Retain}
+  data:
+    - secretKey: OAUTH_CLIENT_SECRET
+      remoteRef: {key: datamesh/jupyterhub, property: client_secret}
+    - secretKey: HUB_COOKIE_SECRET
+      remoteRef: {key: datamesh/jupyterhub, property: cookie_secret}
+    - secretKey: CONFIGPROXY_AUTH_TOKEN
+      remoteRef: {key: datamesh/jupyterhub, property: proxy_token}
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: datamesh-jupyterhub-db
+  annotations:
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
+spec:
+  storageClassName: {{ .Values.hub.storageClass | quote }}
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests: {storage: 2Gi}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: datamesh-jupyterhub
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector:
+    matchLabels: {app: datamesh-jupyterhub}
+  template:
+    metadata:
+      labels: {app: datamesh-jupyterhub}
+      annotations:
+        checksum/config: {{ include (print $.Template.BasePath "/hub-config.yaml") . | sha256sum }}
+    spec:
+      serviceAccountName: datamesh-jupyterhub
+      securityContext: {runAsNonRoot: true, seccompProfile: {type: RuntimeDefault}}
+      containers:
+        - name: hub
+          image: {{ .Values.hub.image | quote }}
+          command: [jupyterhub, -f, /config/jupyterhub_config.py]
+          workingDir: /data
+          securityContext: {allowPrivilegeEscalation: false, capabilities: {drop: [ALL]}}
+          env:
+            - {name: HOME, value: /data}
+            - name: POD_NAMESPACE
+              valueFrom: {fieldRef: {fieldPath: metadata.namespace}}
+          envFrom:
+            - secretRef: {name: datamesh-jupyterhub}
+          ports: [{containerPort: 8081}]
+          readinessProbe: {tcpSocket: {port: 8081}, periodSeconds: 10}
+          resources:
+            requests: {cpu: 100m, memory: 256Mi}
+            limits: {cpu: 1, memory: 1Gi}
+          volumeMounts:
+            - {name: config, mountPath: /config, readOnly: true}
+            - {name: data, mountPath: /data}
+      volumes:
+        - name: config
+          configMap: {name: datamesh-jupyterhub-config}
+        - name: data
+          persistentVolumeClaim: {claimName: datamesh-jupyterhub-db}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: datamesh-jupyterhub
+spec:
+  selector: {app: datamesh-jupyterhub}
+  ports: [{name: hub, port: 8081, targetPort: 8081}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: datamesh-jupyterhub-proxy
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: datamesh-jupyterhub-proxy}
+  template:
+    metadata:
+      labels: {app: datamesh-jupyterhub-proxy}
+    spec:
+      automountServiceAccountToken: false
+      securityContext: {runAsNonRoot: true, seccompProfile: {type: RuntimeDefault}}
+      containers:
+        - name: proxy
+          image: {{ .Values.hub.proxyImage | quote }}
+          command: [configurable-http-proxy]
+          args: [--ip, 0.0.0.0, --port, "8000", --api-ip, 0.0.0.0, --api-port, "8001", --default-target, "http://datamesh-jupyterhub:8081"]
+          securityContext: {allowPrivilegeEscalation: false, capabilities: {drop: [ALL]}}
+          env:
+            - name: CONFIGPROXY_AUTH_TOKEN
+              valueFrom: {secretKeyRef: {name: datamesh-jupyterhub, key: CONFIGPROXY_AUTH_TOKEN}}
+          ports: [{containerPort: 8000}, {containerPort: 8001}]
+          readinessProbe: {tcpSocket: {port: 8000}, periodSeconds: 10}
+          resources:
+            requests: {cpu: 100m, memory: 128Mi}
+            limits: {cpu: 500m, memory: 512Mi}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: datamesh-jupyterhub-proxy
+spec:
+  selector: {app: datamesh-jupyterhub-proxy}
+  ports:
+    - {name: public, port: 8000, targetPort: 8000}
+    - {name: api, port: 8001, targetPort: 8001}
+---
+apiVersion: route.openshift.io/v1
+kind: Route
+metadata:
+  name: jupyterhub
+spec:
+  host: {{ .Values.hub.host | quote }}
+  to: {kind: Service, name: datamesh-jupyterhub-proxy}
+  port: {targetPort: public}
+  tls: {termination: edge, insecureEdgeTerminationPolicy: Redirect}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: jupyterhub-proxy-ingress
+spec:
+  podSelector: {matchLabels: {app: datamesh-jupyterhub-proxy}}
+  policyTypes: [Ingress]
+  ingress:
+    - ports: [{port: 8000, protocol: TCP}]
+    - from: [{podSelector: {matchLabels: {app: datamesh-jupyterhub}}}]
+      ports: [{port: 8001, protocol: TCP}]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: jupyterhub-notebook-ingress
+spec:
+  podSelector: {matchLabels: {datamesh-component: jupyter-singleuser}}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector: {matchLabels: {app: datamesh-jupyterhub-proxy}}
+        - podSelector: {matchLabels: {app: datamesh-jupyterhub}}
+      ports: [{port: 8888, protocol: TCP}]
+{{- end }}
