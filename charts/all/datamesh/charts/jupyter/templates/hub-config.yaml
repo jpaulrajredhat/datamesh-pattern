@@ -48,7 +48,7 @@ data:
         async def post(self):
             self.set_header('Cache-Control', 'no-store')
             user = self.current_user
-            if not self.token_authenticated or not isinstance(user, User):
+            if not self._token_authenticated or not isinstance(user, User):
                 raise web.HTTPError(403)
             supplied = self.request.headers.get('Authorization', '').partition(' ')[2]
             # Only the running user's notebook server token, not arbitrary API tokens.
