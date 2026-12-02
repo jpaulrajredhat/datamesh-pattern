@@ -1,4 +1,6 @@
 replicaCount: 1
+standalone:
+  enabled: true
 image:
   repository: quay.io/jpaulraj_se_jboss/jupyter
   tag: '1.6'

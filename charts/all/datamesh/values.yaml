@@ -40,13 +40,15 @@ trino-cluster:
   worker:
     replicas: 1
 jupyter:
+  standalone:
+    enabled: false
   image:
     repository: quay.io/jpaulraj_se_jboss/jupyter
     tag: '1.6'
     pullPolicy: IfNotPresent
   enabled: true
   route:
-    enabled: true
+    enabled: false
   hub:
     enabled: true
     notebookImage: quay.io/jpaulraj_se_jboss/datamesh-jupyter-singleuser:7c2

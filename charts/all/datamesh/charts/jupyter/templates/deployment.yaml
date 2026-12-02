@@ -1,3 +1,4 @@
+{{- if .Values.standalone.enabled }}
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -49,3 +50,4 @@ spec:
       volumes:
         - name: workspace
           persistentVolumeClaim: {claimName: jupyter-workspace-pvc}
+{{- end }}
