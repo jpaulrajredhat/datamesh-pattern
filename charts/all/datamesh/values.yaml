@@ -144,6 +144,14 @@ mlflow:
     tag: '1.0'
     pullPolicy: IfNotPresent
   enabled: true
+
+  route:
+    enabled: true
+    authenticationConfigured: true
+    host: mlflow-datamesh.apps.ocp.7mwmt.sandbox5169.opentlc.com
+
+  authProxy:
+    issuer: https://sso.apps.ocp.7mwmt.sandbox5169.opentlc.com/realms/data-product-hub
 opal:
   enabled: true
   policyRepo:

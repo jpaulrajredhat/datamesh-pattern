@@ -12,3 +12,6 @@ route:
   enabled: false
   host: ''
   authenticationConfigured: false
+authProxy:
+  image: quay.io/oauth2-proxy/oauth2-proxy:v7.12.0
+  issuer: https://sso.apps.ocp.7mwmt.sandbox5169.opentlc.com/realms/data-product-hub
