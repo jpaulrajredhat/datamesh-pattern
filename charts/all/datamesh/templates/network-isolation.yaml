@@ -1,0 +1,303 @@
+{{- $cfg := .Values.networkIsolation | default dict }}
+{{- if $cfg.databases }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: datamesh-isolation-postgres
+spec:
+  podSelector:
+    matchLabels:
+      app: postgres
+  policyTypes:
+  - Ingress
+  ingress:
+  - from:
+    - podSelector:
+        matchLabels:
+          app: airflow
+    - podSelector:
+        matchLabels:
+          app: trino
+    - podSelector:
+        matchLabels:
+          app: trino-worker
+    ports:
+    - protocol: TCP
+      port: 5432
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: datamesh-isolation-airflow-postgres
+spec:
+  podSelector:
+    matchLabels:
+      app: airflow-postgres
+  policyTypes:
+  - Ingress
+  ingress:
+  - from:
+    - podSelector:
+        matchLabels:
+          app: airflow
+    ports:
+    - protocol: TCP
+      port: 5432
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: datamesh-isolation-mlflow-postgres
+spec:
+  podSelector:
+    matchLabels:
+      app: mlflow-postgres
+  policyTypes:
+  - Ingress
+  ingress:
+  - from:
+    - podSelector:
+        matchLabels:
+          app: mlflow
+    ports:
+    - protocol: TCP
+      port: 5432
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: datamesh-isolation-postgres-marquez
+spec:
+  podSelector:
+    matchLabels:
+      app: postgres-marquez
+  policyTypes:
+  - Ingress
+  ingress:
+  - from:
+    - podSelector:
+        matchLabels:
+          app: marquez
+    - podSelector:
+        matchLabels:
+          app: marquez-web
+    ports:
+    - protocol: TCP
+      port: 5432
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: datamesh-isolation-superset-db
+spec:
+  podSelector:
+    matchLabels:
+      app: superset-db
+  policyTypes:
+  - Ingress
+  ingress:
+  - from:
+    - podSelector:
+        matchLabels:
+          app: superset
+    ports:
+    - protocol: TCP
+      port: 5432
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: datamesh-isolation-hive-metastore-db
+spec:
+  podSelector:
+    matchLabels:
+      app: hive-metastore-db
+  policyTypes:
+  - Ingress
+  ingress:
+  - from:
+    - podSelector:
+        matchLabels:
+          app: hive-metastore
+    ports:
+    - protocol: TCP
+      port: 5432
+{{- end }}
+{{- if $cfg.services }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: datamesh-isolation-hive-metastore
+spec:
+  podSelector:
+    matchLabels:
+      app: hive-metastore
+  policyTypes:
+  - Ingress
+  ingress:
+  - from:
+    - podSelector:
+        matchLabels:
+          app: trino
+    - podSelector:
+        matchLabels:
+          app: trino-worker
+    ports:
+    - protocol: TCP
+      port: 9083
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: datamesh-isolation-marquez
+spec:
+  podSelector:
+    matchLabels:
+      app: marquez
+  policyTypes:
+  - Ingress
+  ingress:
+  - from:
+    - podSelector:
+        matchLabels:
+          app: airflow
+    - podSelector:
+        matchLabels:
+          app: marquez-web
+    ports:
+    - protocol: TCP
+      port: 5000
+    - protocol: TCP
+      port: 5001
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: datamesh-isolation-marquez-web
+spec:
+  podSelector:
+    matchLabels:
+      app: marquez-web
+  policyTypes:
+  - Ingress
+  ingress:
+  - from:
+    - podSelector:
+        matchLabels:
+          app: marquez-auth-proxy
+    ports:
+    - protocol: TCP
+      port: 3000
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: datamesh-isolation-mlflow
+spec:
+  podSelector:
+    matchLabels:
+      app: mlflow
+  policyTypes:
+  - Ingress
+  ingress:
+  - from:
+    - podSelector:
+        matchLabels:
+          app: mlflow-auth-proxy
+    - podSelector:
+        matchLabels:
+          datamesh-component: jupyter-singleuser
+    ports:
+    - protocol: TCP
+      port: 5000
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: datamesh-isolation-minio
+spec:
+  podSelector:
+    matchLabels:
+      app: minio
+  policyTypes:
+  - Ingress
+  ingress:
+  - from:
+    - podSelector:
+        matchLabels:
+          app: airflow
+    - podSelector:
+        matchLabels:
+          app: trino
+    - podSelector:
+        matchLabels:
+          app: trino-worker
+    - podSelector:
+        matchLabels:
+          app: hive-metastore
+    - podSelector:
+        matchLabels:
+          app: mlflow
+    ports:
+    - protocol: TCP
+      port: 9000
+  - from:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: openshift-ingress
+    ports:
+    - protocol: TCP
+      port: 9000
+    - protocol: TCP
+      port: 9001
+{{- end }}
+{{- if $cfg.notebooks }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: datamesh-isolation-notebook-egress
+spec:
+  podSelector:
+    matchLabels:
+      datamesh-component: jupyter-singleuser
+  policyTypes:
+  - Egress
+  egress:
+  - to:
+    - podSelector:
+        matchLabels:
+          app: datamesh-jupyterhub
+    ports:
+    - protocol: TCP
+      port: 8081
+  - to:
+    - podSelector:
+        matchLabels:
+          app: trino
+    ports:
+    - protocol: TCP
+      port: 8080
+  - to:
+    - podSelector:
+        matchLabels:
+          app: mlflow
+    ports:
+    - protocol: TCP
+      port: 5000
+  - to:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: openshift-dns
+    ports:
+    - protocol: TCP
+      port: 53
+    - protocol: TCP
+      port: 5353
+    - protocol: UDP
+      port: 53
+    - protocol: UDP
+      port: 5353
+{{- end }}
