@@ -1,18 +1,19 @@
 {{- if .Values.route.enabled }}
+{{- if not .Values.route.authenticationConfigured }}
+{{- fail "Marquez route requires configured authentication" }}
+{{- end }}
 apiVersion: route.openshift.io/v1
 kind: Route
 metadata:
   name: marquez-web
-  labels:
-    app: marquez-web
 spec:
+  host: {{ required "Marquez route host required" .Values.route.host | quote }}
   to:
     kind: Service
-    name: marquez-web
+    name: marquez-auth-proxy
   port:
-    targetPort: {{ .Values.marquezWeb.port }}
+    targetPort: http
   tls:
     termination: edge
     insecureEdgeTerminationPolicy: Redirect
-
 {{- end }}

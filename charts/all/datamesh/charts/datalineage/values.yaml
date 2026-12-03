@@ -16,3 +16,8 @@ marquezWeb:
   port: 3000
 route:
   enabled: false
+  authenticationConfigured: false
+  host: ""
+authProxy:
+  image: quay.io/oauth2-proxy/oauth2-proxy:v7.12.0
+  issuer: ""
