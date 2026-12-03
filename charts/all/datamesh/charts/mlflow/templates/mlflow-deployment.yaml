@@ -21,6 +21,8 @@ spec:
           allowPrivilegeEscalation: false
           capabilities: {drop: [ALL]}
         env:
+          - name: MLFLOW_SERVER_ALLOWED_HOSTS
+            value: "localhost:*,127.0.0.1:*,mlflow:5000,mlflow.datamesh:5000,mlflow.datamesh.svc:5000,mlflow.datamesh.svc.cluster.local:5000"
         - {name: HOME, value: /tmp}
         - {name: USER, value: mlflow}
         - {name: LOGNAME, value: mlflow}
