@@ -1,0 +1,110 @@
+{{- if .Values.route.enabled }}
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: datamesh-marquez-oauth
+spec:
+  refreshInterval: 1m
+  secretStoreRef:
+    name: openbao
+    kind: SecretStore
+  target:
+    name: datamesh-marquez-oauth
+    creationPolicy: Owner
+  data:
+    - secretKey: client-secret
+      remoteRef:
+        key: datamesh/marquez-oauth
+        property: client_secret
+    - secretKey: cookie-secret
+      remoteRef:
+        key: datamesh/marquez-oauth
+        property: cookie_secret
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: marquez-auth-proxy
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: marquez-auth-proxy
+  template:
+    metadata:
+      labels:
+        app: marquez-auth-proxy
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: oauth2-proxy
+          image: {{ .Values.authProxy.image | quote }}
+          args:
+            - --provider=keycloak-oidc
+            - --oidc-issuer-url={{ required "OIDC issuer required" .Values.authProxy.issuer }}
+            - --client-id=marquez
+            - --redirect-url=https://{{ .Values.route.host }}/oauth2/callback
+            - --http-address=0.0.0.0:4180
+            - --upstream=http://marquez-web:{{ .Values.marquezWeb.port }}
+            - --email-domain=*
+            - --allowed-group=/datamesh-admin
+            - --scope=openid profile email
+            - --reverse-proxy=true
+            - --code-challenge-method=S256
+            - --cookie-secure=true
+            - --cookie-httponly=true
+            - --cookie-samesite=lax
+            - --cookie-name=__Host-marquez
+            - --pass-host-header=false
+            - --skip-provider-button=true
+          env:
+            - name: OAUTH2_PROXY_CLIENT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: datamesh-marquez-oauth
+                  key: client-secret
+            - name: OAUTH2_PROXY_COOKIE_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: datamesh-marquez-oauth
+                  key: cookie-secret
+          ports:
+            - name: http
+              containerPort: 4180
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: [ALL]
+          readinessProbe:
+            httpGet:
+              path: /ready
+              port: http
+          livenessProbe:
+            httpGet:
+              path: /ping
+              port: http
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              cpu: 500m
+              memory: 256Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: marquez-auth-proxy
+spec:
+  selector:
+    app: marquez-auth-proxy
+  ports:
+    - name: http
+      port: 4180
+      targetPort: http
+  type: ClusterIP
+{{- end }}

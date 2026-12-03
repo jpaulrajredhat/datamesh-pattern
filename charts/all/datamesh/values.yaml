@@ -166,5 +166,11 @@ opal:
     serverUrl: http://opal-server:7002
 datalineage:
   enabled: true
+  route:
+    enabled: true
+    authenticationConfigured: true
+    host: marquez-web-datamesh.apps.ocp.7mwmt.sandbox5169.opentlc.com
+  authProxy:
+    issuer: https://sso.apps.ocp.7mwmt.sandbox5169.opentlc.com/realms/data-product-hub
 spark-standalone:
   enabled: false
