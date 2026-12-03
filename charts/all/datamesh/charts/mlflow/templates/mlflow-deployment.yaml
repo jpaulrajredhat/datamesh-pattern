@@ -1,43 +1,43 @@
 apiVersion: apps/v1
 kind: Deployment
-metadata: {name: mlflow}
+metadata: { name: mlflow }
 spec:
   replicas: 1
   selector:
-    matchLabels: {app: mlflow}
+    matchLabels: { app: mlflow }
   template:
     metadata:
-      labels: {app: mlflow}
+      labels: { app: mlflow }
     spec:
       automountServiceAccountToken: false
       securityContext:
         runAsNonRoot: true
-        seccompProfile: {type: RuntimeDefault}
+        seccompProfile: { type: RuntimeDefault }
       containers:
       - name: mlflow
         image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
-        imagePullPolicy: {{ .Values.image.pullPolicy }}
+        imagePullPolicy: {{ .Values.image.pullPolicy | quote }}
         securityContext:
           allowPrivilegeEscalation: false
-          capabilities: {drop: [ALL]}
+          capabilities: { drop: [ ALL ] }
         env:
         - name: MLFLOW_SERVER_ALLOWED_HOSTS
-          value: "localhost:*,127.0.0.1:*,mlflow:5000,mlflow.datamesh:5000,mlflow.datamesh.svc:5000,mlflow.datamesh.svc.cluster.local:5000"
-        - {name: HOME, value: /tmp}
-        - {name: USER, value: mlflow}
-        - {name: LOGNAME, value: mlflow}
-        - {name: MLFLOW_S3_ENDPOINT_URL, value: 'http://minio:9000'}
-        - {name: AWS_DEFAULT_REGION, value: us-east-1}
+          value: "localhost:*,127.0.0.1:*,mlflow:5000,mlflow.datamesh:5000,mlflow.datamesh.svc:5000,mlflow.datamesh.svc.cluster.local:5000{{- if .Values.route.enabled }},{{ .Values.route.host }}{{- end }}"
+        - { name: HOME, value: /tmp }
+        - { name: USER, value: mlflow }
+        - { name: LOGNAME, value: mlflow }
+        - { name: MLFLOW_S3_ENDPOINT_URL, value: 'http://minio:9000' }
+        - { name: AWS_DEFAULT_REGION, value: us-east-1 }
         - name: DB_PASSWORD
           valueFrom:
-            secretKeyRef: {name: datamesh-mlflow, key: password}
+            secretKeyRef: { name: datamesh-mlflow, key: password }
         - name: AWS_ACCESS_KEY_ID
           valueFrom:
-            secretKeyRef: {name: datamesh-mlflow, key: access_key}
+            secretKeyRef: { name: datamesh-mlflow, key: access_key }
         - name: AWS_SECRET_ACCESS_KEY
           valueFrom:
-            secretKeyRef: {name: datamesh-mlflow, key: secret_key}
-        command: [python, -c]
+            secretKeyRef: { name: datamesh-mlflow, key: secret_key }
+        command: [ python, -c ]
         args:
         - |
           import os, sys, time
@@ -55,10 +55,10 @@ spec:
               sys.exit('Database unavailable')
           os.environ['MLFLOW_BACKEND_STORE_URI'] = uri
           os.execvp('mlflow', ['mlflow', 'server', '--host', '0.0.0.0', '--port', '5000', '--serve-artifacts', '--artifacts-destination', 's3://mlflow-artifacts'])
-        ports: [{containerPort: 5000}]
+        ports: [ { containerPort: 5000 } ]
         readinessProbe:
-          tcpSocket: {port: 5000}
+          tcpSocket: { port: 5000 }
           periodSeconds: 10
         resources:
-          requests: {cpu: 250m, memory: 512Mi}
-          limits: {cpu: '2', memory: 2Gi}
+          requests: { cpu: 250m, memory: 512Mi }
+          limits: { cpu: '2', memory: 2Gi }
