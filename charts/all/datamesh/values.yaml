@@ -174,3 +174,9 @@ datalineage:
     issuer: https://sso.apps.ocp.7mwmt.sandbox5169.opentlc.com/realms/data-product-hub
 spark-standalone:
   enabled: false
+
+# Patch 7F.2 - Network isolation
+networkIsolation:
+  databases: true
+  services: false
+  notebooks: false
