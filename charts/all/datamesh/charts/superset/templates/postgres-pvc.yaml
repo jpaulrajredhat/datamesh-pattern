@@ -9,6 +9,8 @@ spec:
     requests:
       storage: {{ .Values.supersetpostgres.persistence.size }}
   {{- if .Values.supersetpostgres.persistence.storageClass }}
-  storageClassName: {{ .Values.supersetpostgres.persistence.storageClass }}
+  {{- with (or .Values.supersetpostgres.persistence.storageClass .Values.global.storageClass) }}
+  storageClassName: {{ . | quote }}
+  {{- end }}
   {{- end }}
 {{- end }}

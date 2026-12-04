@@ -55,7 +55,9 @@ metadata:
   annotations:
     argocd.argoproj.io/sync-options: Prune=false,Delete=false
 spec:
-  storageClassName: {{ .Values.hub.storageClass | quote }}
+  {{- with (or .Values.hub.storageClass .Values.global.storageClass) }}
+  storageClassName: {{ . | quote }}
+  {{- end }}
   accessModes: [ReadWriteOnce]
   resources:
     requests: {storage: 2Gi}
@@ -155,7 +157,7 @@ kind: Route
 metadata:
   name: jupyterhub
 spec:
-  host: {{ .Values.hub.host | quote }}
+  host: {{ (or .Values.hub.host (printf "jupyterhub-datamesh.%s" (required "global.localClusterDomain is required" .Values.global.localClusterDomain))) | quote }}
   to: {kind: Service, name: datamesh-jupyterhub-proxy}
   port: {targetPort: public}
   tls: {termination: edge, insecureEdgeTerminationPolicy: Redirect}

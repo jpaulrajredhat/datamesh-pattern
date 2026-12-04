@@ -9,11 +9,11 @@ data:
     from oauthenticator.generic import GenericOAuthenticator
     from kubespawner import KubeSpawner
     c = get_config()
-    issuer = {{ .Values.hub.issuer | quote }}
+    issuer = {{ (or .Values.hub.issuer (printf "https://sso.%s/realms/data-product-hub" (required "global.localClusterDomain is required" .Values.global.localClusterDomain))) | quote }}
     c.JupyterHub.authenticator_class = GenericOAuthenticator
     c.GenericOAuthenticator.client_id = {{ .Values.hub.clientId | quote }}
     c.GenericOAuthenticator.client_secret = os.environ["OAUTH_CLIENT_SECRET"]
-    c.GenericOAuthenticator.oauth_callback_url = "https://{{ .Values.hub.host }}/hub/oauth_callback"
+    c.GenericOAuthenticator.oauth_callback_url = "https://{{ (or .Values.hub.host (printf "jupyterhub-datamesh.%s" (required "global.localClusterDomain is required" .Values.global.localClusterDomain))) }}/hub/oauth_callback"
     c.GenericOAuthenticator.authorize_url = issuer + "/protocol/openid-connect/auth"
     c.GenericOAuthenticator.token_url = issuer + "/protocol/openid-connect/token"
     c.GenericOAuthenticator.userdata_url = issuer + "/protocol/openid-connect/userinfo"
@@ -103,7 +103,7 @@ data:
     c.KubeSpawner.working_dir = "/workspace"
     c.KubeSpawner.environment = {"HOME": "/workspace", "JUPYTER_RUNTIME_DIR": "/tmp/jupyter-runtime", "JUPYTER_CONFIG_DIR": "/tmp/jupyter-config"}
 {{- if .Values.hub.datameshAuth.enabled }}
-    c.KubeSpawner.environment.update({"DATAMESH_HUB_URL": "https://{{ .Values.hub.host }}", "DATAMESH_TRINO_HOST": {{ .Values.hub.datameshAuth.trinoHost | quote }}})
+    c.KubeSpawner.environment.update({"DATAMESH_HUB_URL": "https://{{ (or .Values.hub.host (printf "jupyterhub-datamesh.%s" (required "global.localClusterDomain is required" .Values.global.localClusterDomain))) }}", "DATAMESH_TRINO_HOST": {{ (or .Values.hub.datameshAuth.trinoHost (printf "trino.%s" (required "global.localClusterDomain is required" .Values.global.localClusterDomain))) | quote }}})
 {{- end }}
     c.KubeSpawner.uid = None
     c.KubeSpawner.gid = None
@@ -115,7 +115,7 @@ data:
     c.KubeSpawner.automount_service_account_token = False
     c.KubeSpawner.extra_labels = {"datamesh-component": "jupyter-singleuser"}
     c.KubeSpawner.storage_pvc_ensure = True
-    c.KubeSpawner.storage_class = {{ .Values.hub.storageClass | quote }}
+    c.KubeSpawner.storage_class = {{ or .Values.hub.storageClass .Values.global.storageClass | default "" | quote }} or None
     c.KubeSpawner.storage_capacity = {{ .Values.hub.workspaceSize | quote }}
     c.KubeSpawner.pvc_name_template = "jupyterhub-workspace-{username}"
     c.KubeSpawner.volumes = [{"name": "workspace", "persistentVolumeClaim": {"claimName": "{pvc_name}"}}]

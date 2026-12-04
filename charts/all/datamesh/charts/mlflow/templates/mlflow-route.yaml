@@ -6,7 +6,7 @@ apiVersion: route.openshift.io/v1
 kind: Route
 metadata: {name: mlflow}
 spec:
-  host: {{ required "MLflow route host required" .Values.route.host | quote }}
+  host: {{ (or .Values.route.host (printf "mlflow-datamesh.%s" (required "global.localClusterDomain is required" .Values.global.localClusterDomain))) | quote }}
   to: {kind: Service, name: mlflow-auth-proxy}
   port: {targetPort: http}
   tls: {termination: edge, insecureEdgeTerminationPolicy: Redirect}

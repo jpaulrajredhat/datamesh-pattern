@@ -32,8 +32,8 @@ data:
         "remote_app": {
             "client_id": {{ .Values.sso.clientId | quote }},
             "client_secret": os.environ["SUPERSET_OAUTH_CLIENT_SECRET"],
-            "server_metadata_url": {{ printf "%s/.well-known/openid-configuration" .Values.sso.issuer | quote }},
-            "api_base_url": {{ printf "%s/protocol/openid-connect/" .Values.sso.issuer | quote }},
+            "server_metadata_url": {{ printf "%s/.well-known/openid-configuration" (or .Values.sso.issuer (printf "https://sso.%s/realms/data-product-hub" (required "global.localClusterDomain is required" .Values.global.localClusterDomain))) | quote }},
+            "api_base_url": {{ printf "%s/protocol/openid-connect/" (or .Values.sso.issuer (printf "https://sso.%s/realms/data-product-hub" (required "global.localClusterDomain is required" .Values.global.localClusterDomain))) | quote }},
             "client_kwargs": {"scope": "openid profile email"},
         },
     }]

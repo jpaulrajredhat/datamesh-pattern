@@ -6,7 +6,7 @@ image:
 postgres:
   image: registry.redhat.io/rhel9/postgresql-16:1-1754433677
   storage: 10Gi
-storageClass: gp3-csi
+storageClass: ""
 pvc:
   dags: {enabled: true, name: airflow-dags-pvc, storage: 5Gi}
   logs: {enabled: true, name: airflow-logs-pvc, storage: 5Gi}

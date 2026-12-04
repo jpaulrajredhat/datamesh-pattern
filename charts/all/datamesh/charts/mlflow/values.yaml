@@ -5,7 +5,7 @@ image:
 postgres:
   image: registry.redhat.io/rhel9/postgresql-16:1-1754433677
   storage: 10Gi
-  storageClass: gp3-csi
+  storageClass: ""
 service:
   port: 5000
 route:
@@ -14,4 +14,4 @@ route:
   authenticationConfigured: false
 authProxy:
   image: quay.io/oauth2-proxy/oauth2-proxy:v7.12.0
-  issuer: https://sso.apps.ocp.7mwmt.sandbox5169.opentlc.com/realms/data-product-hub
+  issuer: ""

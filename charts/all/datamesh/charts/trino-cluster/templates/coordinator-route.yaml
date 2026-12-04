@@ -4,7 +4,7 @@ kind: Route
 metadata:
   name: trino
 spec:
-  host: {{ .Values.route.host | default "" }}
+  host: {{ (or .Values.route.host (printf "trino.%s" (required "global.localClusterDomain is required" .Values.global.localClusterDomain))) | default "" }}
   to:
     kind: Service
     name: trino

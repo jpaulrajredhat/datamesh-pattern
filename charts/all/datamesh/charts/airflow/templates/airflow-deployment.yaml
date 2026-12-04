@@ -75,7 +75,7 @@ spec:
           - {name: AIRFLOW__WEBSERVER__CONFIG_FILE, value: /opt/airflow/oauth/webserver_config.py}
           - {name: AIRFLOW__WEBSERVER__ENABLE_PROXY_FIX, value: "True"}
           - name: AIRFLOW_OAUTH_ISSUER
-            value: {{ required "airflow.sso.issuer required" $.Values.sso.issuer | quote }}
+            value: {{ (or $.Values.sso.issuer (printf "https://sso.%s/realms/data-product-hub" (required "global.localClusterDomain is required" $.Values.global.localClusterDomain))) | quote }}
           - name: AIRFLOW_OAUTH_CLIENT_ID
             value: {{ $.Values.sso.clientId | quote }}
           - name: AIRFLOW_OAUTH_CLIENT_SECRET

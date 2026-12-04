@@ -7,7 +7,7 @@ kind: Route
 metadata:
   name: marquez-web
 spec:
-  host: {{ required "Marquez route host required" .Values.route.host | quote }}
+  host: {{ (or .Values.route.host (printf "marquez-web-datamesh.%s" (required "global.localClusterDomain is required" .Values.global.localClusterDomain))) | quote }}
   to:
     kind: Service
     name: marquez-auth-proxy

@@ -3,7 +3,7 @@ postgresMarquez:
   tag: 1-1754433677
   port: 5432
   persistence:
-    storageClass: gp3-csi
+    storageClass: ""
     size: 10Gi
 marquez:
   image: marquezproject/marquez

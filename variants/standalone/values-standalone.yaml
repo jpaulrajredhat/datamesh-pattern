@@ -22,8 +22,6 @@ clusterGroup:
       channel: stable-v26.4
   argoProjects:
   - hub
-  sharedValueFiles:
-  - /overrides/values-{{ $.Values.global.clusterPlatform }}.yaml
   applications:
     openbao:
       name: openbao

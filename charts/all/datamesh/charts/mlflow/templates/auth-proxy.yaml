@@ -45,9 +45,9 @@ spec:
           image: {{ .Values.authProxy.image | quote }}
           args:
             - --provider=keycloak-oidc
-            - --oidc-issuer-url={{ required "OIDC issuer required" .Values.authProxy.issuer }}
+            - --oidc-issuer-url={{ (or .Values.authProxy.issuer (printf "https://sso.%s/realms/data-product-hub" (required "global.localClusterDomain is required" .Values.global.localClusterDomain))) }}
             - --client-id=mlflow
-            - --redirect-url=https://{{ .Values.route.host }}/oauth2/callback
+            - --redirect-url=https://{{ (or .Values.route.host (printf "mlflow-datamesh.%s" (required "global.localClusterDomain is required" .Values.global.localClusterDomain))) }}/oauth2/callback
             - --http-address=0.0.0.0:4180
             - --upstream=http://mlflow:5000
             - --email-domain=*

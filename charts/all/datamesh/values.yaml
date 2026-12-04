@@ -1,3 +1,7 @@
+global:
+  localClusterDomain: ""
+  storageClass: ""
+
 airflow:
   connections:
     enabled: true
@@ -9,7 +13,7 @@ airflow:
     pullPolicy: IfNotPresent
   sso:
     enabled: true
-    issuer: https://sso.apps.ocp.7mwmt.sandbox5169.opentlc.com/realms/data-product-hub
+    issuer: ""
     clientId: airflow
   enabled: true
   route:
@@ -21,7 +25,7 @@ superset:
     pullPolicy: IfNotPresent
   sso:
     enabled: true
-    issuer: https://sso.apps.ocp.7mwmt.sandbox5169.opentlc.com/realms/data-product-hub
+    issuer: ""
     clientId: superset
   enabled: true
   route:
@@ -35,11 +39,11 @@ trino-cluster:
   keycloak:
     enabled: true
     notebookJwtEnabled: true
-    issuer: https://sso.apps.ocp.7mwmt.sandbox5169.opentlc.com/realms/data-product-hub
+    issuer: ""
   enabled: true
   route:
     enabled: true
-    host: trino.apps.ocp.7mwmt.sandbox5169.opentlc.com
+    host: ""
   groupSync:
     enabled: true
   worker:
@@ -60,7 +64,7 @@ jupyter:
 
     datameshAuth:
       enabled: true
-      trinoHost: trino.apps.ocp.7mwmt.sandbox5169.opentlc.com
+      trinoHost: ""
     workspaceInitialization:
       enabled: true
 marquez:
@@ -86,7 +90,7 @@ minio:
     enabled: true
     pvc: true
     size: 50Gi
-    storageClass: gp3-csi
+    storageClass: ""
 postgres:
   image:
     repository: registry.redhat.io/rhel9/postgresql-16
@@ -98,7 +102,7 @@ postgres:
   postgres:
     storage:
       size: 20Gi
-      storageClass: gp3-csi
+      storageClass: ""
 postgres14:
   image:
     repository: postgres
@@ -119,7 +123,7 @@ hive-metastore-db:
   persistence:
     enabled: true
     size: 20Gi
-    storageClass: gp3-csi
+    storageClass: ""
 postgresMarquez:
   image:
     repository: quay.io/osclimate/postgresql-13
@@ -148,10 +152,10 @@ mlflow:
   route:
     enabled: true
     authenticationConfigured: true
-    host: mlflow-datamesh.apps.ocp.7mwmt.sandbox5169.opentlc.com
+    host: ""
 
   authProxy:
-    issuer: https://sso.apps.ocp.7mwmt.sandbox5169.opentlc.com/realms/data-product-hub
+    issuer: ""
 opal:
   enabled: true
   policyRepo:
@@ -169,9 +173,9 @@ datalineage:
   route:
     enabled: true
     authenticationConfigured: true
-    host: marquez-web-datamesh.apps.ocp.7mwmt.sandbox5169.opentlc.com
+    host: ""
   authProxy:
-    issuer: https://sso.apps.ocp.7mwmt.sandbox5169.opentlc.com/realms/data-product-hub
+    issuer: ""
 spark-standalone:
   enabled: false
 

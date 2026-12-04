@@ -3,7 +3,9 @@ kind: PersistentVolumeClaim
 metadata: {name: mlflow-postgres}
 spec:
   accessModes: [ReadWriteOnce]
-  storageClassName: {{ .Values.postgres.storageClass }}
+  {{- with (or .Values.postgres.storageClass .Values.global.storageClass) }}
+  storageClassName: {{ . | quote }}
+  {{- end }}
   resources:
     requests: {storage: {{ .Values.postgres.storage }}}
 ---

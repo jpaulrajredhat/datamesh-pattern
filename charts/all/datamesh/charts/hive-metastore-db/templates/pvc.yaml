@@ -4,7 +4,9 @@ kind: PersistentVolumeClaim
 metadata:
   name: hive-metastore-db-postgres-pvc
 spec:
-  storageClassName: {{ .Values.persistence.storageClass | default "gp3-csi" | quote }}
+  {{- with (or .Values.persistence.storageClass .Values.global.storageClass) }}
+  storageClassName: {{ . | quote }}
+  {{- end }}
   accessModes:
     - ReadWriteOnce
   resources:
