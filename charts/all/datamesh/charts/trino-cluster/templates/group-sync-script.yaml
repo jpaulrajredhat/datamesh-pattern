@@ -5,7 +5,7 @@ metadata:
   name: trino-group-sync-script
 data:
   sync.py: |
-    import json, os, time, urllib.request, urllib.parse, uuid, tempfile
+    import json, os, time, urllib.request, urllib.error, urllib.parse, uuid, tempfile
     from pathlib import Path
     issuer = os.environ['ISSUER'].rstrip('/')
     base, realm = issuer.rsplit('/realms/', 1)
@@ -62,9 +62,12 @@ data:
             content = snapshot()
             publish(content)
             last = time.monotonic()
-            print('Group snapshot synchronized', flush=True)
+            print('Group snapshot synchronized: groups_with_members=' + str(len(content.splitlines())) + ', memberships=' + str(sum(len(line.split(':', 1)[1].split(',')) for line in content.splitlines())), flush=True)
         except Exception as exc:
-            print('Group synchronization failed: ' + type(exc).__name__, flush=True)
+            detail = type(exc).__name__
+            if isinstance(exc, urllib.error.HTTPError):
+                detail += ' HTTP ' + str(exc.code) + ' path=' + urllib.parse.urlsplit(exc.url).path
+            print('Group synchronization failed: ' + detail, flush=True)
             if last is None or time.monotonic() - last >= max_stale:
                 publish('')
         time.sleep(interval)
