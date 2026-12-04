@@ -42,7 +42,45 @@ def provision_sync():
     management=req('GET',root+'/clients?clientId=realm-management')[0]['id']
     roles=[req('GET',root+'/clients/'+management+'/roles/'+name) for name in ('view-users','query-groups')]
     req('POST',root+'/users/'+account+'/role-mappings/clients/'+management,roles)
-    print('Group synchronization client ready')
+    # Keycloak 26.6 requires a self audience for introspection and an
+    # explicit administrative API scope for custom service accounts.
+    client_path=root+'/clients/'+cid
+    mapper_path=client_path+'/protocol-mappers/models'
+    desired={'name':'group-sync-audience','protocol':'openid-connect','protocolMapper':'oidc-audience-mapper','consentRequired':False,'config':{'included.client.audience':'trino-group-sync','access.token.claim':'true','id.token.claim':'false'}}
+    existing=[m for m in req('GET',mapper_path) if m.get('name')==desired['name']]
+    if len(existing)>1: raise RuntimeError('Ambiguous audience mapper')
+    if not existing:
+        req('POST',mapper_path,desired)
+    elif any(existing[0].get(k)!=v for k,v in desired.items() if k!='config') or any(existing[0].get('config',{}).get(k)!=v for k,v in desired['config'].items()):
+        req('PUT',mapper_path+'/'+existing[0]['id'],{**existing[0],**desired})
+    scopes=[s for s in req('GET',root+'/client-scopes') if s['name']=='kc-admin-api']
+    if len(scopes)>1: raise RuntimeError('Ambiguous kc-admin-api scope')
+    if scopes:
+        sid=scopes[0]['id']
+        if sid not in {s['id'] for s in req('GET',client_path+'/default-client-scopes')}:
+            req('PUT',client_path+'/default-client-scopes/'+sid)
+    else:
+        print('kc-admin-api scope unavailable; validating legacy API behavior')
+    issuer=base+'/realms/'+realm
+    def oauth(endpoint, fields):
+        request=urllib.request.Request(issuer+'/protocol/openid-connect/'+endpoint,data=urllib.parse.urlencode(fields).encode(),headers={'Accept':'application/json'})
+        try:
+            with urllib.request.urlopen(request,context=ctx,timeout=30) as response:
+                return json.load(response)
+        except urllib.error.HTTPError as exc:
+            raise RuntimeError(f'OAuth {endpoint}: HTTP {exc.code}') from None
+    credentials={'client_id':'trino-group-sync','client_secret':sync_secret}
+    access=oauth('token',{**credentials,'grant_type':'client_credentials'})['access_token']
+    if oauth('token/introspect',{**credentials,'token':access}).get('active') is not True:
+        raise RuntimeError('Group sync token introspection failed')
+    for endpoint in ('users?first=0&max=1','groups?first=0&max=1'):
+        request=urllib.request.Request(base+root+'/'+endpoint,headers={'Authorization':'Bearer '+access,'Accept':'application/json'})
+        try:
+            with urllib.request.urlopen(request,context=ctx,timeout=30) as response:
+                if not isinstance(json.load(response),list): raise RuntimeError('Unexpected Admin API response')
+        except urllib.error.HTTPError as exc:
+            raise RuntimeError(f'Group sync Admin API {endpoint}: HTTP {exc.code}') from None
+    print('Group synchronization client ready; introspection and Admin APIs verified')
 if a.group_sync_only:
     provision_sync()
     raise SystemExit(0)
