@@ -5,7 +5,9 @@ metadata:
   name: {{ .Values.pvc.logs.name }}
 spec:
   accessModes: [ReadWriteOnce]
-  storageClassName: {{ .Values.storageClass }}
+  {{- with (or .Values.storageClass .Values.global.storageClass) }}
+  storageClassName: {{ . | quote }}
+  {{- end }}
   resources:
     requests:
       storage: {{ .Values.pvc.logs.storage }}

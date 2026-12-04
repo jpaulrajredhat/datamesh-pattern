@@ -3,7 +3,9 @@ kind: PersistentVolumeClaim
 metadata: {name: airflow-postgres}
 spec:
   accessModes: [ReadWriteOnce]
-  storageClassName: {{ .Values.storageClass }}
+  {{- with (or .Values.storageClass .Values.global.storageClass) }}
+  storageClassName: {{ . | quote }}
+  {{- end }}
   resources:
     requests: {storage: {{ .Values.postgres.storage }}}
 ---

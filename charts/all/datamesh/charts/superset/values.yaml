@@ -7,7 +7,7 @@ supersetpostgres:
     enabled: true
     accessModes: [ReadWriteOnce]
     size: 10Gi
-    storageClass: gp3-csi
+    storageClass: ""
 image:
   repository: quay.io/osclimate/superset
   tag: latest
@@ -27,5 +27,5 @@ installMissingDrivers: true
 
 sso:
   enabled: false
-  issuer: https://sso.apps.ocp.7mwmt.sandbox5169.opentlc.com/realms/data-product-hub
+  issuer: ""
   clientId: superset

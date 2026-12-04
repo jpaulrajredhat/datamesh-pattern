@@ -9,7 +9,7 @@ service:
   type: ClusterIP
   port: 8888
 persistence:
-  storageClass: gp3-csi
+  storageClass: ""
   size: 10Gi
 route:
   enabled: false
@@ -19,17 +19,17 @@ resources:
 
 hub:
   enabled: false
-  host: jupyterhub-datamesh.apps.ocp.7mwmt.sandbox5169.opentlc.com
-  issuer: https://sso.apps.ocp.7mwmt.sandbox5169.opentlc.com/realms/data-product-hub
+  host: ""
+  issuer: ""
   clientId: jupyterhub
   image: quay.io/jpaulraj_se_jboss/datamesh-jupyterhub:7c
   notebookImage: quay.io/jpaulraj_se_jboss/datamesh-jupyter-singleuser:7c2
   proxyImage: quay.io/jupyterhub/configurable-http-proxy:4.6.3
-  storageClass: gp3-csi
+  storageClass: ""
   workspaceSize: 10Gi
   allowedGroups: [/datamesh-admin, /mortgage, /fraud/NA, /fraud/EU, /fraud/APAC]
   datameshAuth:
     enabled: false
-    trinoHost: trino.apps.ocp.7mwmt.sandbox5169.opentlc.com
+    trinoHost: ""
   workspaceInitialization:
     enabled: true

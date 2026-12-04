@@ -3,7 +3,9 @@ kind: PersistentVolumeClaim
 metadata:
   name: marquez-postgres-pvc
 spec:
-  storageClassName: {{ .Values.postgresMarquez.persistence.storageClass | quote }}
+  {{- with (or .Values.postgresMarquez.persistence.storageClass .Values.global.storageClass) }}
+  storageClassName: {{ . | quote }}
+  {{- end }}
   accessModes: [ReadWriteOnce]
   resources:
     requests:

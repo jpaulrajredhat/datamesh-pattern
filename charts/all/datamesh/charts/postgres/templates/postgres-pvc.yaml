@@ -9,5 +9,7 @@ spec:
   resources:
     requests:
       storage: {{ .Values.postgres.storage.size }}
-  storageClassName: {{ .Values.postgres.storage.storageClass | default "gp3-csi" | quote }}
+  {{- with (or .Values.postgres.storage.storageClass .Values.global.storageClass) }}
+  storageClassName: {{ . | quote }}
+  {{- end }}
 {{- end }}

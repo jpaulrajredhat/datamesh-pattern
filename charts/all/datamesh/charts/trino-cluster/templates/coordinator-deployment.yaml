@@ -38,7 +38,7 @@ spec:
         command: [python3, -u, /sync/sync.py]
         env:
         - name: ISSUER
-          value: {{ .Values.keycloak.issuer | quote }}
+          value: {{ (or .Values.keycloak.issuer (printf "https://sso.%s/realms/data-product-hub" (required "global.localClusterDomain is required" .Values.global.localClusterDomain))) | quote }}
         - name: CLIENT_ID
           value: {{ .Values.groupSync.clientId | quote }}
         - name: CLIENT_SECRET

@@ -3,7 +3,9 @@ kind: PersistentVolumeClaim
 metadata:
   name: jupyter-workspace-pvc
 spec:
-  storageClassName: {{ .Values.persistence.storageClass | quote }}
+  {{- with (or .Values.persistence.storageClass .Values.global.storageClass) }}
+  storageClassName: {{ . | quote }}
+  {{- end }}
   accessModes: [ReadWriteOnce]
   resources:
     requests:

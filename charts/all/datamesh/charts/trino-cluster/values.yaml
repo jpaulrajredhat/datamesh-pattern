@@ -53,10 +53,10 @@ securityContext:
   runAsUser: 1000
 keycloak:
   enabled: true
-  issuer: https://sso.apps.ocp.2xn6j.sandbox3050.opentlc.com/realms/sovereign
-  authUrl: https://sso.apps.ocp.2xn6j.sandbox3050.opentlc.com/realms/sovereign/protocol/openid-connect/auth
-  tokenUrl: https://sso.apps.ocp.2xn6j.sandbox3050.opentlc.com/realms/sovereign/protocol/openid-connect/token
-  jwksUrl: https://sso.apps.ocp.2xn6j.sandbox3050.opentlc.com/realms/sovereign/protocol/openid-connect/certs
+  issuer: ""
+
+
+
   clientId: trino
   notebookJwtEnabled: false
 opa:

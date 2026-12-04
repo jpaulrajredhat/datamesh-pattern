@@ -52,7 +52,7 @@ mapper={'name':'groups','protocol':'openid-connect','protocolMapper':'oidc-group
 trino={'clientId':'trino','enabled':True,'protocol':'openid-connect','publicClient':False,'secret':client_secret,'standardFlowEnabled':True,'directAccessGrantsEnabled':False,'serviceAccountsEnabled':False,'redirectUris':[a.trino_url.rstrip('/')+'/oauth2/callback'],'protocolMappers':[mapper]}
 # UI/API clients disabled until their exact callback and audience configuration is known.
 clients=[trino,{'clientId':'dataproduct-web','enabled':False,'publicClient':True,'protocol':'openid-connect','standardFlowEnabled':True,'directAccessGrantsEnabled':False,'attributes':{'pkce.code.challenge.method':'S256'},'protocolMappers':[mapper]},{'clientId':'dataproduct-api','enabled':False,'bearerOnly':True,'protocol':'openid-connect'}]
-req('POST','/admin/realms',{'realm':realm,'enabled':True,'sslRequired':'all','registrationAllowed':False,'clients':clients,'groups':[{'name':'datamesh-admin'},{'name':'mortgage'},{'name':'fraud','subGroups':[{'name':r} for r in ('US','EU','APAC')]}]})
+req('POST','/admin/realms',{'realm':realm,'enabled':True,'sslRequired':'all','registrationAllowed':False,'clients':clients,'groups':[{'name':'datamesh-admin'},{'name':'mortgage'},{'name':'fraud','subGroups':[{'name':r} for r in ('NA','EU','APAC')]}]})
 print('Created dedicated realm; existing sso realm unchanged')
 
 provision_sync()
