@@ -28,7 +28,8 @@ flowchart TB
     A[Airflow]
     D[dbt REST API]
     T[Trino coordinator and worker]
-    H[Hive Metastore]
+    H[Iceberg REST Catalog]
+    C[(Catalog PostgreSQL)]
     P[(PostgreSQL domain data)]
     M[(MinIO object storage)]
     L[MLflow]
@@ -41,7 +42,7 @@ flowchart TB
     A --> D & M & Z
     D -. configured SQL target .-> T
     T --> P & H & M
-    H --> M
+    H --> M & C
     T --> O
     L --> M
     J --> V
@@ -51,7 +52,7 @@ flowchart TB
   SRC[Synthetic mortgage and fraud data] --> A
 ```
 
-Arrows describe intended integration paths; they do not assert that every workflow has been exercised on a fresh cluster. Application databases are separate from domain PostgreSQL data. Hive Metastore provides Iceberg catalog metadata; MinIO stores objects.
+Arrows describe intended integration paths; they do not assert that every workflow has been exercised on a fresh cluster. Application databases are separate from domain PostgreSQL data. Iceberg REST Catalog uses JDBC PostgreSQL for catalog state; MinIO stores Iceberg metadata files and data. The catalog uses the existing image `quay.io/jpaulraj_se_jboss/iceberg-rest-catalog-postgres:1.1`. The REST service is internal and restricted to Trino pods. Fresh-cluster deployment only; existing Hive tables are not migrated.
 
 ### Identity, secrets and policy
 
@@ -123,7 +124,21 @@ OPAL policy repository is `https://github.com/jpaulrajredhat/opa-policies.git`, 
 
 ## 5. Fresh cluster installation
 
-This procedure assumes the final source plus **7G.4 configuration consolidation** and **7G.5 Keycloak infrastructure** patches have been applied and committed. The optional 7G.4 lightweight notebook patch is not required. The proposed 7G.6 single-command installer is not implemented in this baseline.
+### Interactive installer (7G.7)
+
+After committing and pushing all patches, use a new cluster with adequate node storage:
+
+```bash
+mkdir -p "$HOME/.datamesh-recovery"
+chmod 700 "$HOME/.datamesh-recovery"
+TARGET_ORIGIN=gitops bash scripts/install-datamesh.sh --install \
+  "$HOME/.datamesh-recovery/new-cluster.json" --demo-users
+```
+
+Use a unique recovery filename per cluster. The installer confirms the target domain, submits GitOps bootstrap, waits for CRDs, initializes OpenBao if necessary, prompts for manual unseal, provisions Keycloak and application credentials, and runs infrastructure validation. Keycloak admin credentials and demo-user passwords remain interactive. Supply `--ca-file /absolute/path/ca.pem` for a trusted custom CA. If bootstrap was submitted and subsequent stages fail, resolve the error and rerun with `--resume` and the same recovery file. Never reuse recovery material across clusters. No automatic pruning or Hive data migration is performed. The staged instructions below remain available for troubleshooting.
+
+
+This procedure assumes the final source plus **7G.4 configuration consolidation** and **7G.5 Keycloak infrastructure** patches have been applied and committed. The optional 7G.4 lightweight notebook patch is not required. Apply the complete 7G.6 Iceberg REST git patch (including file renames/deletions) and 7G.7 orchestration patch. The interactive installer below wraps the staged workflow.
 
 ### Step 1 — Select target and preflight
 
@@ -338,7 +353,7 @@ Before declaring a release complete:
 - [ ] Review internal API authorization, TLS, network isolation, backup and recovery.
 - [ ] Complete 7G.6 orchestration, including single confirmation, fail-fast stages and PASS/FAIL/SKIP reporting.
 
-The current code is a single-instance reference baseline. Production HA, automatic unseal, immutable image/policy pinning, capacity benchmarking and full disaster recovery require further engineering. The README documents the available staged workflow rather than inventing an unattended installer.
+The current code is a single-instance reference baseline. Production HA, automatic unseal, immutable image/policy pinning, capacity benchmarking and full disaster recovery require further engineering. The installer is interactive; fresh-cluster execution and functional validation remain pending.
 
 ## 10. References
 

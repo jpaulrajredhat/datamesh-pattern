@@ -3,13 +3,14 @@
 import argparse, json, pathlib, secrets, subprocess, base64
 p=argparse.ArgumentParser(description=__doc__)
 p.add_argument('recovery',type=pathlib.Path)
+p.add_argument('--confirmed-domain')
 a=p.parse_args()
 if a.recovery.stat().st_mode & 0o077: raise SystemExit('Recovery file must be private')
 root=json.loads(a.recovery.read_text())['root_token']
 def run(*args,**kw): return subprocess.run(args,check=True,**kw)
 def get(*args): return subprocess.check_output(['oc',*args],text=True).strip()
 domain=get('get','ingress.config.openshift.io','cluster','-o','jsonpath={.spec.domain}')
-if input('Confirm cluster domain '+domain+': ')!=domain: raise SystemExit('Cancelled')
+if (a.confirmed_domain if a.confirmed_domain is not None else input('Confirm cluster domain '+domain+': '))!=domain: raise SystemExit('Cancelled')
 run('bash',str(pathlib.Path(__file__).resolve().parent/'openbao-configure.sh'),str(a.recovery))
 run('oc','-n','keycloak','wait','--for=condition=Ready','secretstore/openbao','--timeout=300s')
 def bao(*args,payload=''):

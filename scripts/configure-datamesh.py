@@ -6,6 +6,7 @@ p=argparse.ArgumentParser(description=__doc__)
 p.add_argument('recovery', type=pathlib.Path)
 p.add_argument('--ca-file')
 p.add_argument('--demo-users', action='store_true')
+p.add_argument('--confirmed-domain')
 a=p.parse_args()
 os.chdir(pathlib.Path(__file__).resolve().parent.parent)
 
@@ -20,7 +21,7 @@ def script(name, *args, **kw):
 
 domain=oc('get','ingress.config.openshift.io','cluster')['spec']['domain']
 print('Target:',domain,flush=True)
-if input('Type cluster domain to confirm: ').strip()!=domain:
+if (a.confirmed_domain if a.confirmed_domain is not None else input('Type cluster domain to confirm: ').strip())!=domain:
     raise SystemExit('Cancelled')
 # Keycloak infrastructure is an explicit prerequisite in this repository.
 route=oc('-n','keycloak','get','route','keycloak')
@@ -62,7 +63,7 @@ pg=oc('-n','keycloak','get','secret','keycloak-pgsql-user')['data']
 ensure('secret/keycloak/postgresql',{k:base64.b64decode(pg[k]).decode() for k in ('user','password','dbname','host','port')},exact=True)
 for path,values,target in [
  ('postgres',dict(user='airflow',dbname='airflow',password=rnd(),admin=rnd()),'datamesh-postgres'),
- ('hive-db',dict(user='hive',dbname='hivemetadb',password=rnd(),admin=rnd()),'datamesh-hive-db'),
+ ('iceberg-db',dict(user='iceberg',dbname='iceberg_catalog',password=rnd(),admin=rnd()),'datamesh-iceberg-db'),
  ('minio',dict(AWS_ACCESS_KEY_ID='datameshadmin',AWS_SECRET_ACCESS_KEY=rnd(),S3_URL='http://minio:9000'),'minio-credentials'),
  ('trino',dict(TRINO_SHARED_SECRET=rnd()),'datamesh-trino'),
  ('airflow',dict(password=rnd(),fernet=base64.urlsafe_b64encode(secrets.token_bytes(32)).decode(),web_secret=rnd(),admin_password=rnd()),'datamesh-airflow'),
