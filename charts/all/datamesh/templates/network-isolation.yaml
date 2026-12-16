@@ -108,18 +108,18 @@ spec:
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
-  name: datamesh-isolation-hive-metastore-db
+  name: datamesh-isolation-iceberg-rest-db
 spec:
   podSelector:
     matchLabels:
-      app: hive-metastore-db
+      app: iceberg-rest-db
   policyTypes:
   - Ingress
   ingress:
   - from:
     - podSelector:
         matchLabels:
-          app: hive-metastore
+          app: iceberg-rest
     ports:
     - protocol: TCP
       port: 5432
@@ -129,11 +129,11 @@ spec:
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
-  name: datamesh-isolation-hive-metastore
+  name: datamesh-isolation-iceberg-rest
 spec:
   podSelector:
     matchLabels:
-      app: hive-metastore
+      app: iceberg-rest
   policyTypes:
   - Ingress
   ingress:
@@ -146,7 +146,7 @@ spec:
           app: trino-worker
     ports:
     - protocol: TCP
-      port: 9083
+      port: 8181
 ---
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
@@ -236,7 +236,7 @@ spec:
           app: trino-worker
     - podSelector:
         matchLabels:
-          app: hive-metastore
+          app: iceberg-rest
     - podSelector:
         matchLabels:
           app: mlflow

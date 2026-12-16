@@ -2,10 +2,10 @@
 postgres:
   enabled: true
 
-hive-metastore-db:
+iceberg-rest-db:
   enabled: true
 
-hive-metastore:
+iceberg-rest:
   enabled: true
 
 minio:

@@ -2,7 +2,7 @@
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
-  name: hive-metastore-db-postgres-pvc
+  name: iceberg-rest-db-postgres-pvc
 spec:
   {{- with (or .Values.persistence.storageClass .Values.global.storageClass) }}
   storageClassName: {{ . | quote }}

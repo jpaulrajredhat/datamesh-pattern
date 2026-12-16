@@ -1,20 +1,20 @@
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: {{ .Release.Name }}-hive-metastore-db
+  name: {{ .Release.Name }}-iceberg-rest-db
   labels:
-    app: hive-metastore-db
+    app: iceberg-rest-db
 spec:
   replicas: 1
   strategy:
     type: Recreate
   selector:
     matchLabels:
-      app: hive-metastore-db
+      app: iceberg-rest-db
   template:
     metadata:
       labels:
-        app: hive-metastore-db
+        app: iceberg-rest-db
     spec:
       containers:
       - name: postgres
@@ -28,22 +28,22 @@ spec:
         - name: POSTGRESQL_ADMIN_PASSWORD
           valueFrom:
             secretKeyRef:
-              name: datamesh-hive-db
+              name: datamesh-iceberg-db
               key: admin
         - name: POSTGRESQL_DATABASE
           valueFrom:
             secretKeyRef:
-              name: datamesh-hive-db
+              name: datamesh-iceberg-db
               key: dbname
         - name: POSTGRESQL_USER
           valueFrom:
             secretKeyRef:
-              name: datamesh-hive-db
+              name: datamesh-iceberg-db
               key: user
         - name: POSTGRESQL_PASSWORD
           valueFrom:
             secretKeyRef:
-              name: datamesh-hive-db
+              name: datamesh-iceberg-db
               key: password
 
         - name: POSTGRES_DB
@@ -52,22 +52,22 @@ spec:
 
             secretKeyRef:
 
-              name: datamesh-hive-db
+              name: datamesh-iceberg-db
 
               key: dbname
         - name: POSTGRES_HOST
-          value: "hive-metastore-db"
+          value: "iceberg-rest-db"
         - name: POSTGRES_PASSWORD
           valueFrom:
             secretKeyRef:
-              name: datamesh-hive-db
+              name: datamesh-iceberg-db
               key: password
         - name: POSTGRES_PORT
           value: "5432"
         - name: POSTGRES_USER
           valueFrom:
             secretKeyRef:
-              name: datamesh-hive-db
+              name: datamesh-iceberg-db
               key: user
         volumeMounts:
         - mountPath: /var/lib/pgsql/data
@@ -76,7 +76,7 @@ spec:
       - name: postgres-data
         {{- if .Values.persistence.enabled }}
         persistentVolumeClaim:
-          claimName: hive-metastore-db-postgres-pvc
+          claimName: iceberg-rest-db-postgres-pvc
         {{- else }}
         emptyDir: {}
         {{- end }}

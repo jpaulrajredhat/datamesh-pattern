@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 set -euo pipefail
 oc -n datamesh wait --for=condition=Ready secretstore/openbao --timeout=300s
-for s in datamesh-postgres datamesh-hive-db minio-credentials datamesh-trino; do
+for s in datamesh-postgres datamesh-iceberg-db minio-credentials datamesh-trino; do
  oc -n datamesh wait --for=condition=Ready "externalsecret/$s" --timeout=300s
 done
-for d in postgres datamesh-hive-metastore-db datamesh-hive-metastore minio trino trino-worker opal-server opal-client; do
+for d in postgres datamesh-iceberg-rest-db datamesh-iceberg-rest minio trino trino-worker opal-server opal-client; do
  oc -n datamesh rollout status "deployment/$d" --timeout=600s
 done
 oc -n datamesh get pvc,pods
@@ -14,7 +14,7 @@ echo 'PASS: core rollout and Trino catalog listing'
 # Use a unique table to avoid changing existing validation data.
 run_sql() { oc -n datamesh exec deployment/trino -- trino --execute "$1"; }
 table="iceberg.vp_validation.smoke_$(date +%s)_$$"
-run_sql "CREATE SCHEMA IF NOT EXISTS iceberg.vp_validation WITH (location = 's3a://mortgage/vp-validation/')"
+run_sql "CREATE SCHEMA IF NOT EXISTS iceberg.vp_validation WITH (location = 's3://warehouse/vp-validation/')"
 run_sql "CREATE TABLE $table (id INTEGER)"
 trap 'run_sql "DROP TABLE IF EXISTS $table"' EXIT
 run_sql "INSERT INTO $table VALUES (1)"

@@ -94,7 +94,8 @@ spec:
               sleep 3
             done
 
-            # Hive Metastore always requires this bucket, even if omitted from values.
+            # Ensure required data and catalog buckets exist.
+            mc --config-dir /tmp/mc-config mb --ignore-existing local/warehouse
             mc --config-dir /tmp/mc-config mb --ignore-existing local/mortgage
 
             # Preserve all existing chart-defined buckets and prefixes.

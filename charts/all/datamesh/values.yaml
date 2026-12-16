@@ -108,13 +108,13 @@ postgres14:
     repository: postgres
     tag: 14
     pullPolicy: IfNotPresent
-hive-metastore:
+iceberg-rest:
   image:
-    repository: quay.io/osclimate/hive-metastore
-    tag: latest
+    repository: quay.io/jpaulraj_se_jboss/iceberg-rest-catalog-postgres
+    tag: "1.1"
     pullPolicy: IfNotPresent
   enabled: true
-hive-metastore-db:
+iceberg-rest-db:
   image:
     repository: registry.redhat.io/rhel9/postgresql-16
     tag: 1-1754433677

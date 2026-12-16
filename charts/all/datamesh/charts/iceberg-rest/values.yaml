@@ -1,0 +1,5 @@
+image:
+  repository: quay.io/jpaulraj_se_jboss/iceberg-rest-catalog-postgres
+  tag: "1.1"
+  pullPolicy: IfNotPresent
+warehouse: s3://warehouse/

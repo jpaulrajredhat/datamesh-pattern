@@ -2,8 +2,8 @@ dependencies:
 - name: postgres
   repository: file://charts/postgres
   version: 0.1.0
-- name: hive-metastore-db
-  repository: file://charts/hive-metastore-db
+- name: iceberg-rest-db
+  repository: file://charts/iceberg-rest-db
   version: 0.1.0
 - name: airflow
   repository: file://charts/airflow
@@ -20,8 +20,8 @@ dependencies:
 - name: superset
   repository: file://charts/superset
   version: 0.1.0
-- name: hive-metastore
-  repository: file://charts/hive-metastore
+- name: iceberg-rest
+  repository: file://charts/iceberg-rest
   version: 0.1.0
 - name: trino-cluster
   repository: file://charts/trino-cluster
@@ -38,5 +38,5 @@ dependencies:
 - name: opal
   repository: file://charts/opal
   version: 0.1.0
-digest: sha256:5a0cdff759fdc56ff32e7256dd64bced2ad7ba5211cf1ff2820f49e89f5becbd
-generated: "2026-10-22T13:53:18.108875-05:00"
+digest: sha256:f770dadf933a9e840eb8e021d58585229c62df231f42eb749dfc8ab6b2e4e280
+generated: "2026-12-16T22:14:06.197394+05:30"

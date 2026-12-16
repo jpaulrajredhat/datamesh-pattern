@@ -3,7 +3,7 @@ image:
   tag: '14'
   pullPolicy: IfNotPresent
 postgres:
-  db: hivemetadb
+  db: iceberg_catalog
 persistence:
   enabled: false
   size: 1Gi
