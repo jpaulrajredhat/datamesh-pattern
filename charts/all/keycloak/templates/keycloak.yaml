@@ -1,0 +1,57 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: keycloak
+  annotations:
+    service.beta.openshift.io/serving-cert-secret-name: keycloak-tls
+spec:
+  selector:
+    app: keycloak
+    app.kubernetes.io/instance: keycloak
+  ports:
+    - name: https
+      port: 8443
+      targetPort: 8443
+---
+apiVersion: k8s.keycloak.org/v2alpha1
+kind: Keycloak
+metadata:
+  name: keycloak
+  annotations:
+    argocd.argoproj.io/sync-options: SkipDryRunOnMissingResource=true
+spec:
+  instances: {{ .Values.keycloak.instances }}
+  db:
+    vendor: postgres
+    host: keycloak-pgsql
+    port: 5432
+    database: keycloak
+    usernameSecret:
+      name: keycloak-pgsql-user
+      key: user
+    passwordSecret:
+      name: keycloak-pgsql-user
+      key: password
+  http:
+    httpEnabled: false
+    tlsSecret: keycloak-tls
+  hostname:
+    hostname: {{ printf "https://sso.%s" (required "global.localClusterDomain is required" .Values.global.localClusterDomain) | quote }}
+    strict: true
+  ingress:
+    enabled: false
+---
+apiVersion: route.openshift.io/v1
+kind: Route
+metadata:
+  name: keycloak
+spec:
+  host: {{ printf "sso.%s" (required "global.localClusterDomain is required" .Values.global.localClusterDomain) | quote }}
+  to:
+    kind: Service
+    name: keycloak
+  port:
+    targetPort: https
+  tls:
+    termination: reencrypt
+    insecureEdgeTerminationPolicy: Redirect

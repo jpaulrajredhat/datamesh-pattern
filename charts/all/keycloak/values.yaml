@@ -1,0 +1,8 @@
+global:
+  localClusterDomain: ""
+  storageClass: ""
+keycloak:
+  instances: 1
+  postgres:
+    image: registry.redhat.io/rhel9/postgresql-16:1-1754433677
+    storage: 50Gi
