@@ -52,7 +52,7 @@ flowchart TB
   SRC[Synthetic mortgage and fraud data] --> A
 ```
 
-Arrows describe intended integration paths; they do not assert that every workflow has been exercised on a fresh cluster. Application databases are separate from domain PostgreSQL data. Iceberg REST Catalog uses JDBC PostgreSQL for catalog state; MinIO stores Iceberg metadata files and data. The catalog uses the existing image `quay.io/jpaulraj_se_jboss/iceberg-rest-catalog-postgres:1.1`. The REST service is internal and restricted to Trino pods. Fresh-cluster deployment only; existing Hive tables are not migrated.
+Arrows describe intended integration paths; they do not assert that every workflow has been exercised on a fresh cluster. Application databases are separate from domain PostgreSQL data. Iceberg REST Catalog uses JDBC PostgreSQL for catalog state; MinIO stores Iceberg metadata files and data. The catalog uses the existing image `quay.io/jpaulraj_se_jboss/iceberg-rest-catalog-postgres:1.2`. The REST service is internal and restricted to Trino pods. Fresh-cluster deployment only; existing Hive tables are not migrated.
 
 ### Identity, secrets and policy
 

@@ -111,7 +111,7 @@ postgres14:
 iceberg-rest:
   image:
     repository: quay.io/jpaulraj_se_jboss/iceberg-rest-catalog-postgres
-    tag: "1.1"
+    tag: "1.2"
     pullPolicy: IfNotPresent
   enabled: true
 iceberg-rest-db:
