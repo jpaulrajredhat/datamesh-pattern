@@ -16,83 +16,41 @@ These are demonstration workflows. Source datasets, DAGs and model artifacts mus
 
 ## 2. Architecture
 
-### Platform and data flow
+![Data Mesh architecture on Red Hat OpenShift](images/datamesh-architecture.svg)
 
-```mermaid
-flowchart TB
-  U[Analysts and data scientists]
-  subgraph OCP[Red Hat OpenShift]
-    KC[Keycloak SSO]
-    J[JupyterHub and user notebooks]
-    S[Superset]
-    A[Airflow]
-    D[dbt REST API]
-    T[Trino coordinator and worker]
-    H[Iceberg REST Catalog]
-    C[(Catalog PostgreSQL)]
-    P[(PostgreSQL domain data)]
-    M[(MinIO object storage)]
-    L[MLflow]
-    Z[Marquez lineage]
-    O[OPA via OPAL]
-    V[(Persistent volumes)]
-    U --> J & S & KC
-    J --> T & L
-    S --> T
-    A --> D & M & Z
-    D -. configured SQL target .-> T
-    T --> P & H & M
-    H --> M & C
-    T --> O
-    L --> M
-    J --> V
-    P --> V
-    M --> V
-  end
-  SRC[Synthetic mortgage and fraud data] --> A
-```
+The default standalone variant runs on OpenShift. Validated Patterns and Argo CD manage the infrastructure, Keycloak provides application identity, and Trino is the governed SQL entry point. Iceberg REST Catalog stores catalog state in PostgreSQL; MinIO stores the actual Iceberg data and metadata files.
 
-Arrows describe intended integration paths; they do not assert that every workflow has been exercised on a fresh cluster. Application databases are separate from domain PostgreSQL data. Iceberg REST Catalog uses JDBC PostgreSQL for catalog state; MinIO stores Iceberg metadata files and data. The catalog uses the existing image `quay.io/jpaulraj_se_jboss/iceberg-rest-catalog-postgres:1.2`. The REST service is internal and restricted to Trino pods. Fresh-cluster deployment only; existing Hive tables are not migrated.
+### Component inventory
 
-### Identity, secrets and policy
+| Layer | Component | Responsibility |
+|---|---|---|
+| Platform | Red Hat OpenShift, routes, CSI storage | Run workloads, expose TLS endpoints and provision persistent volumes |
+| GitOps | Validated Patterns Operator, Argo CD, Helm, OLM | Reconcile the pattern, install operators and deploy chart resources |
+| Identity | Red Hat build of Keycloak Operator, Keycloak, PostgreSQL | Realm, users, groups, OIDC clients and persistent identity state |
+| Secrets | OpenBao, External Secrets Operator, Kubernetes Secrets | Store and distribute application credentials |
+| Governance | OPAL server, OPAL client / OPA, Trino group sync | Distribute policies, synchronize group membership and enforce SQL authorization |
+| Query engine | Trino coordinator and worker | Distributed SQL over Iceberg and PostgreSQL; row filters and column masking |
+| Lakehouse | Iceberg REST Catalog 1.2, catalog PostgreSQL | REST catalog and durable catalog state |
+| Object storage | MinIO and bucket initialization sidecar | Warehouse, raw data, Airflow DAGs and model artifacts |
+| Domain storage | PostgreSQL | Relational source data for governed analytics |
+| Orchestration | Airflow, DAG sync, Airflow PostgreSQL | Schedule workflows and synchronize DAG files |
+| Transformation | dbt REST API | Run configured data transformations |
+| Exploration | JupyterHub, configurable HTTP proxy, JupyterLab user pods | Per-user notebooks, token-based queries and persistent workspaces |
+| Business intelligence | Superset, PostgreSQL metadata DB | Dashboards and configured SQL data sources |
+| Machine learning | MLflow, OAuth2 proxy, PostgreSQL | Track experiments and store artifacts in MinIO |
+| Lineage | Marquez API, web UI, OAuth2 proxy, PostgreSQL | Collect and visualize OpenLineage events |
 
-```mermaid
-flowchart LR
-  User[User] --> KC[Keycloak data-product-hub realm]
-  KC -->|OIDC| Hub[JupyterHub]
-  KC -->|OIDC| UI[Application browser SSO]
-  Hub -->|Per-user JWT| Trino[Trino]
-  KC -->|Group membership API| Sync[Trino group sync]
-  Sync --> Trino
-  Repo[OPA policy Git repository] --> OPAL[OPAL server and client]
-  OPAL --> OPA[OPA]
-  Trino -->|Authorization and filters| OPA
-  Bao[OpenBao KV v2] --> ESO[External Secrets Operator]
-  ESO --> K8s[Kubernetes Secrets]
-  K8s --> KC & Hub & Trino & UI
-```
+### Integration and security boundaries
 
-Trino is the query enforcement point. Browser SSO does not automatically enforce per-user authorization on every internal application API. Superset datasource credentials and MLflow/Marquez internal access require separate security review. Database network isolation is enabled in the pattern; broader service and notebook isolation are not assumed.
+- **Identity:** Keycloak realm `data-product-hub` issues OIDC tokens. JupyterHub passes per-user tokens to Trino; the group-sync sidecar retrieves memberships from Keycloak. Trino consults OPA for query authorization. OPAL distributes the reviewed policy from Git.
+- **Secrets:** OpenBao KV v2 holds credentials. ESO reconciles SecretStores and ExternalSecrets into Kubernetes Secrets. Each application consumes its configured secrets.
+- **Data access:** Trino queries PostgreSQL and the Iceberg REST Catalog, then reads/writes Iceberg objects in MinIO. The REST service is internal and its chart restricts ingress to Trino pods. Catalog state is stored in a dedicated PostgreSQL database.
+- **Workflows:** Airflow synchronizes DAGs from MinIO; configured DAGs can call dbt and emit OpenLineage to Marquez. Notebooks can record experiments in MLflow. Superset requires a configured Trino datasource. These intended integration paths still require functional testing.
+- **Deployment:** The Pattern CR creates the GitOps cluster group. Argo CD reconciles child applications and OLM subscriptions. Secure OpenBao initialization and identity provisioning remain explicit administrator stages. Independent applications may reconcile concurrently.
 
-### GitOps deployment
+The diagram shows the enabled standalone configuration, not a guarantee of runtime readiness or cross-application sync order. Browser SSO does not automatically provide per-user authorization on every internal API or shared datasource. Review Superset identity propagation, MLflow/Marquez API access and broader network isolation before production.
 
-```mermaid
-flowchart TD
-  Git[Pattern repository and environment values] --> VP[Validated Patterns Operator]
-  VP --> Argo[Argo CD cluster group]
-  Argo --> OLM[OLM subscriptions]
-  OLM --> RHBK[RHBK Operator and CRD]
-  OLM --> ESO[External Secrets Operator]
-  Argo --> Bao[OpenBao chart]
-  Argo --> Cred[SecretStore and ExternalSecret charts]
-  Argo --> KC[Keycloak infrastructure chart]
-  RHBK --> KC
-  Argo --> DM[Data Mesh umbrella chart]
-  Admin[Secure bootstrap and configuration scripts] --> Bao & KC & Cred
-  Cred --> DM
-```
-
-GitOps owns declarative infrastructure. Secure initialization and identity configuration remain explicit administrator stages. Independent Argo applications may reconcile concurrently; the diagram is not a guarantee of cross-application sync ordering.
+The Iceberg image is `quay.io/jpaulraj_se_jboss/iceberg-rest-catalog-postgres:1.2` (multi-architecture). Hive Metastore is intentionally removed from the deployment. The pattern does not migrate existing Hive tables.
 
 ## 3. Prerequisites
 
@@ -111,7 +69,7 @@ Suggested test sizing: 32 vCPU, 128 GiB RAM and 300–500 GiB node root disk for
 | `values-global.yaml` | Pattern-wide settings |
 | `variants/standalone/values-standalone.yaml` | Namespaces, operator subscriptions and GitOps applications |
 | `charts/all/datamesh/values.yaml` | Effective application defaults |
-| `charts/all/keycloak/` | Keycloak CR, PostgreSQL, service CA TLS and route (7G.5) |
+| `charts/all/keycloak/` | Keycloak CR, PostgreSQL, service CA TLS and route |
 | `charts/all/keycloak-credentials/` | Keycloak ExternalSecrets |
 | `charts/all/openbao/`, `charts/all/openbao-config/` | Secret backend and Kubernetes integration |
 | `scripts/` | Deployment, credential provisioning and validation |
@@ -124,7 +82,7 @@ OPAL policy repository is `https://github.com/jpaulrajredhat/opa-policies.git`, 
 
 ## 5. Fresh cluster installation
 
-### Interactive installer (7G.7)
+### Recommended: interactive installer
 
 After committing and pushing all patches, use a new cluster with adequate node storage:
 
@@ -135,10 +93,10 @@ TARGET_ORIGIN=gitops bash scripts/install-datamesh.sh --install \
   "$HOME/.datamesh-recovery/new-cluster.json" --demo-users
 ```
 
-Use a unique recovery filename per cluster. The installer confirms the target domain, submits GitOps bootstrap, waits for CRDs, initializes OpenBao if necessary, prompts for manual unseal, provisions Keycloak and application credentials, and runs infrastructure validation. Keycloak admin credentials and demo-user passwords remain interactive. Supply `--ca-file /absolute/path/ca.pem` for a trusted custom CA. If bootstrap was submitted and subsequent stages fail, resolve the error and rerun with `--resume` and the same recovery file. Never reuse recovery material across clusters. No automatic pruning or Hive data migration is performed. The staged instructions below remain available for troubleshooting.
+Use a unique recovery filename per cluster. Keep the private adjacent `.cluster-id` binding with the recovery file. The installer refuses to reuse it for another cluster or adopt pre-existing application namespaces. The installer confirms the target domain, submits GitOps bootstrap, waits for CRDs, initializes OpenBao if necessary, prompts for manual unseal, provisions Keycloak and application credentials, and runs infrastructure validation. Keycloak admin credentials and demo-user passwords remain interactive. Before resuming, make sure the Pattern was actually submitted; if bootstrap failed before creating any application namespaces, rerun --install. Supply `--ca-file /absolute/path/ca.pem` for a trusted custom CA on installer HTTPS calls. For private ingress CAs, also configure trust in the application images/clients; this flag does not distribute CA material to pods. If bootstrap was submitted and subsequent stages fail, resolve the error and rerun with `--resume` and the same recovery file. Never reuse recovery material across clusters. No automatic pruning or Hive data migration is performed. The staged instructions below remain available for troubleshooting.
 
 
-This procedure assumes the final source plus **7G.4 configuration consolidation** and **7G.5 Keycloak infrastructure** patches have been applied and committed. The optional 7G.4 lightweight notebook patch is not required. Apply the complete 7G.6 Iceberg REST git patch (including file renames/deletions) and 7G.7 orchestration patch. The interactive installer below wraps the staged workflow.
+The current reference includes the Keycloak operator subscription, Iceberg REST 1.2, automated warehouse initialization and orchestration. No separate historical patches are required once the complete source is present. The test cluster is not the installation target. Use the interactive installer or the staged steps below, not both concurrently.
 
 ### Step 1 — Select target and preflight
 
@@ -217,7 +175,7 @@ oc -n keycloak get endpoints keycloak
 curl -fsS "https://sso.${DOMAIN}/realms/master/.well-known/openid-configuration"
 ```
 
-Verify the service selector matches actual operator pods and that the route uses valid service CA TLS. Use an approved CA bundle where necessary; never bypass TLS verification. Obtain the operator-generated initial admin credentials privately (check the actual `keycloak-initial-admin` Secret and keys). Change temporary credentials according to organizational policy.
+Verify the service selector matches actual operator pods and that the route uses valid service CA TLS. The re-encrypt route replaces forwarded headers and the Keycloak CR accepts X-Forwarded-* headers; restrict direct access to the Keycloak service to trusted infrastructure before production use. Use an approved CA bundle where necessary; never bypass TLS verification. Obtain the operator-generated initial admin credentials privately (check the actual `keycloak-initial-admin` Secret and keys). Change temporary credentials according to organizational policy.
 
 ### Step 5 — Configure Data Mesh applications
 
@@ -227,7 +185,7 @@ python3 scripts/configure-datamesh.py "$RECOVERY_FILE"
 
 For a disposable demo cluster only, use `--demo-users` to provision test users, or run the user provisioning script separately. The runner supports `--ca-file /path/to/ca.pem` for its relevant HTTPS calls. Enter the target domain and administrator credentials when prompted. Do not continue after a cancelled or failed stage.
 
-The runner configures OpenBao/ESO, application credentials, the `data-product-hub` realm and Trino group synchronization, MLflow MinIO bucket policy and five application SSO clients. Existing realm configuration is not overwritten. Rerun only after resolving failed stages; do not reset secrets blindly.
+The runner configures OpenBao/ESO, application credentials, the `data-product-hub` realm and Trino group synchronization, MLflow MinIO bucket policy and five application SSO clients. On resume the Trino client configuration and group paths are verified before updating group-sync configuration; existing client secrets are not rotated. The administrator session refreshes once when a token is rejected with HTTP 401. Demo users are opt-in, and existing UUIDs/passwords are preserved. Rerun only after resolving failed stages; do not reset secrets blindly.
 
 ### Step 6 — Validate infrastructure
 
@@ -238,7 +196,7 @@ oc -n datamesh get deployments,pods,pvc,route
 oc -n keycloak get keycloak,pods,pvc,route
 ```
 
-Review output, not just the exit code. The current validator checks cluster conditions, secret readiness, rollout status, Airflow DB and import output, and MinIO artifact bucket access. It does not enforce every GitOps status or complete functional test. On a fresh cluster require expected applications Synced/Healthy and all required PVCs Bound. An unused standalone Jupyter PVC may remain Pending with WaitForFirstConsumer storage.
+Review output, not just the exit code. The validator checks the expected 22 Data Mesh deployments, all required ExternalSecrets, bound PVCs, MinIO warehouse and artifact buckets, the REST catalog configuration, Keycloak readiness, Airflow database/import checks and all eight Argo applications. It returns nonzero on any failed check. Functional workflows are reported as SKIP, not PASS. No standalone Jupyter PVC is rendered when standalone mode is disabled; notebook PVCs are created per user by JupyterHub.
 
 ## 6. Application access
 
@@ -301,7 +259,13 @@ FROM postgres.public.credit_card_transactions_combined
 GROUP BY region ORDER BY region;
 ```
 
-Expect only the permitted region and zero non-null masked fields for regional users under the intended policy. Use synthetic fixtures for all three regions, including APAC, so empty results do not falsely pass. Verify unauthorized queries fail and underlying source tables cannot bypass filters. Check token renewal, user identity isolation and notebook persistence across stop/start. Verify Iceberg read/write using a disposable authorized schema/table; remove only test objects afterward.
+Expect only the permitted region and zero non-null masked fields for regional users under the intended policy. Use synthetic fixtures for all three regions, including APAC, so empty results do not falsely pass. Verify unauthorized queries fail and underlying source tables cannot bypass filters. Check token renewal, user identity isolation and notebook persistence across stop/start. Run the browser-authenticated SQL smoke test from a workstation with the Trino CLI, using the actual Keycloak UUID reported by the demo-user script (not the local macOS account name):
+
+```bash
+bash scripts/verify-datamesh-core.sh "$MESH_ADMIN_UUID"
+```
+
+The test creates a unique disposable table in `iceberg.validation`, reads back three rows totaling 600, and removes that table. It intentionally does not remove the validation schema. Use a trusted TLS certificate; do not disable certificate verification. This checks an authorized user only; region-specific negative and masking tests remain separate.
 
 ### Airflow, MinIO and lineage
 
@@ -340,7 +304,7 @@ Back up Keycloak and application databases, OpenBao storage and recovery materia
 
 ## 9. Validation status and release gates
 
-Earlier lab evidence: 22 Data Mesh deployment rollouts successful, 19 ExternalSecrets ready, seven existing Argo applications Healthy, Airflow DB connected and no reported DAG import errors. One MinIO PVC drift remained. The existing Keycloak instance was manually provisioned, so these results do not validate the new Keycloak infrastructure chart. Jupyter notebook spawning was blocked by node disk pressure.
+Earlier lab evidence: 22 Data Mesh deployment rollouts successful, 19 ExternalSecrets ready, seven existing Argo applications Healthy, Airflow DB connected and no reported DAG import errors. The Iceberg 1.2 REST catalog and MinIO warehouse were tested via Trino with schema/table creation and Parquet/metadata writes; a query returned six rows and sum 1200 after two inserts. The warehouse bucket was created manually in that lab. One MinIO PVC drift remained. The existing Keycloak instance was manually provisioned, so these results do not validate the new Keycloak infrastructure chart. Jupyter notebook spawning was blocked by node disk pressure.
 
 Before declaring a release complete:
 
@@ -351,15 +315,29 @@ Before declaring a release complete:
 - [ ] Pass browser SSO, notebook, Trino/Iceberg, regional authorization and masking tests.
 - [ ] Pass Airflow execution, lineage, Superset and MLflow artifact tests.
 - [ ] Review internal API authorization, TLS, network isolation, backup and recovery.
-- [ ] Complete 7G.6 orchestration, including single confirmation, fail-fast stages and PASS/FAIL/SKIP reporting.
+- [ ] Confirm fresh-cluster execution of the R12 orchestration and PASS/FAIL/SKIP validator.
 
 The current code is a single-instance reference baseline. Production HA, automatic unseal, immutable image/policy pinning, capacity benchmarking and full disaster recovery require further engineering. The installer is interactive; fresh-cluster execution and functional validation remain pending.
 
-## 10. References
+## 10. Source and integration tests
+
+Run the release-regression tests from the repository root:
+
+```bash
+python3 -m unittest discover -s tests/release -v
+```
+
+The inherited upstream CI harness in `tests/ci/` uses the pattern utility container. Set `VP_HUBCONFIG` (and `VP_SPOKECONFIG` if applicable) to the kubeconfig paths and optionally `TARGET_CLUSTERGROUP` to override the default. Run `./pattern.sh make run-ci-tests` and inspect `tests/ci/.results/`. See the test fixtures for the OpenShift dynamic client and use a custom `PATTERN_UTILITY_CONTAINER` if additional dependencies are required.
+
+The inherited multi-cluster interoperability harness in `tests/interop/` requires hub and edge clusters, RHACM management, kubeconfigs and the `oc` client. Set `KUBECONFIG`, `KUBECONFIG_EDGE`, `INFRA_PROVIDER` and optionally `WORKSPACE` (default `/tmp`). In a Python virtual environment, install `tests/interop/requirements.txt` and run `./run_tests.sh` from `tests/interop/`. Inspect its XML results and logs under the workspace. These are upstream framework tests, not proof of Data Mesh functional validation.
+
+The optional `charts/all/datamesh/charts/spark-standalone/` chart contains a Spark master, worker and client. It is disabled in the default stack and has not been validated with the new REST catalog. Treat it as a separate integration project; review its chart values, image/SCC requirements and the job runner under `/opt/spark/scripts/` before enabling it. Verify mounts at `/opt/spark/jobs` and `/opt/spark/scripts`, and inspect master, worker and client logs.
+
+## 11. References
 
 - [Validated Patterns — Multicloud GitOps](https://validatedpatterns.io/patterns/multicloud-gitops/)
 - [OpenBao documentation](https://openbao.org/docs/)
 - [Keycloak Operator documentation](https://www.keycloak.org/operator/installation)
 - [Trino documentation](https://trino.io/docs/current/)
 
-See the repository `LICENSE` for licensing terms. Historical patch notes may be retained for development history; this README is the consolidated deployment entry point.
+See the repository `LICENSE` for licensing terms. This is the single maintained README. Historical patch and bootstrap notes are available in Git history.

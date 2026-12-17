@@ -1,0 +1,174 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="1112" viewBox="0 0 1440 1112" role="img" aria-labelledby="title desc">
+<title id="title">Data Mesh reference architecture on Red Hat OpenShift</title>
+<desc id="desc">GitOps and operators deploy applications, policy and identity services. Airflow, dbt, JupyterHub, Superset, MLflow and Marquez connect to Trino, PostgreSQL, Iceberg REST Catalog and MinIO. Keycloak supplies identity, OPAL distributes OPA policy, OpenBao and External Secrets Operator synchronize secrets. Persistent storage is dynamically provisioned.</desc>
+<defs>
+  <marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto" markerUnits="strokeWidth"><path d="M0,0 L8,4 L0,8 Z" fill="#294c69"/></marker>
+  <marker id="arrow-green" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto" markerUnits="strokeWidth"><path d="M0,0 L8,4 L0,8 Z" fill="#197565"/></marker>
+  <marker id="arrow-purple" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto" markerUnits="strokeWidth"><path d="M0,0 L8,4 L0,8 Z" fill="#6c4d9e"/></marker>
+  <style>
+  text { font-family: "DejaVu Sans", Arial, sans-serif; }
+  .title { font-size:31px; font-weight:700; fill:#152a3a; }
+  .subtitle { font-size:16px; fill:#526777; }
+  .section { font-size:16px; font-weight:700; letter-spacing:1px; fill:#29485a; }
+  .heading { font-size:17px; font-weight:700; fill:#183748; }
+  .detail { font-size:13.5px; fill:#405c70; }
+  .small { font-size:12.5px; fill:#486276; }
+  .label { font-size:12.5px; font-weight:600; fill:#31546b; }
+  .neutral { font-size:13px; fill:#d6e7ef; }
+  </style>
+</defs>
+<rect x="0" y="0" width="1440" height="1112" rx="0" fill="#f6f8fa" stroke="none" stroke-width="1"/>
+<text x="36" y="47" class="title" text-anchor="start">Data Mesh on Red Hat OpenShift</text>
+<text x="36" y="74" class="subtitle" text-anchor="start">Default standalone deployment  •  GitOps-managed analytics, governance and ML</text>
+<rect x="36" y="95" width="334" height="76" rx="9" fill="#fff" stroke="#c6d3dd" stroke-width="1.3"/>
+<rect x="37" y="96" width="5" height="74" rx="2" fill="#607f94" stroke="none" stroke-width="1"/>
+<text x="51" y="119" class="heading" text-anchor="start">Domain data &amp; CI</text>
+<text x="51" y="141" class="detail" text-anchor="start">Synthetic mortgage / fraud • DAG uploads</text>
+<rect x="386" y="95" width="334" height="76" rx="9" fill="#fff" stroke="#c6d3dd" stroke-width="1.3"/>
+<rect x="387" y="96" width="5" height="74" rx="2" fill="#607f94" stroke="none" stroke-width="1"/>
+<text x="401" y="119" class="heading" text-anchor="start">Consumers &amp; operators</text>
+<text x="401" y="141" class="detail" text-anchor="start">Analysts • data scientists • administrators</text>
+<rect x="736" y="95" width="668" height="76" rx="9" fill="#fff" stroke="#c6d3dd" stroke-width="1.3"/>
+<rect x="737" y="96" width="5" height="74" rx="2" fill="#607f94" stroke="none" stroke-width="1"/>
+<text x="751" y="119" class="heading" text-anchor="start">Git repositories</text>
+<text x="751" y="141" class="detail" text-anchor="start">Pattern charts and values  •  OPA governance policy repository</text>
+<rect x="24" y="198" width="1392" height="876" rx="14" fill="#fff" stroke="#9aaebd" stroke-width="1.6"/>
+<rect x="35" y="209" width="1370" height="43" rx="7" fill="#233c50" stroke="none" stroke-width="1"/>
+<text x="52" y="236" font-family="DejaVu Sans, Arial, sans-serif" font-size="17" font-weight="700" fill="#fff">OPENSHIFT CLUSTER</text>
+<text x="1385" y="236" font-family="DejaVu Sans, Arial, sans-serif" font-size="13" text-anchor="end" fill="#d6e7ef">Namespaces: vp-gitops · datamesh · keycloak · openbao · external-secrets</text>
+<rect x="44" y="264" width="1352" height="112" rx="9" fill="#f0f3f6" stroke="#d5e1e9" stroke-width="1"/>
+<text x="58" y="284" class="section" text-anchor="start">GITOPS &amp; OPERATOR CONTROL PLANE</text>
+<rect x="58" y="296" width="370" height="66" rx="9" fill="#fff" stroke="#c6d3dd" stroke-width="1.3"/>
+<rect x="59" y="297" width="5" height="64" rx="2" fill="#607f94" stroke="none" stroke-width="1"/>
+<text x="73" y="320" class="heading" text-anchor="start">Validated Patterns Operator</text>
+<text x="73" y="342" class="detail" text-anchor="start">Pattern CR  •  cluster group</text>
+<rect x="463" y="296" width="410" height="66" rx="9" fill="#fff" stroke="#c6d3dd" stroke-width="1.3"/>
+<rect x="464" y="297" width="5" height="64" rx="2" fill="#607f94" stroke="none" stroke-width="1"/>
+<text x="478" y="320" class="heading" text-anchor="start">Argo CD + Helm</text>
+<text x="478" y="342" class="detail" text-anchor="start">Root application  •  7 child applications</text>
+<rect x="909" y="296" width="473" height="66" rx="9" fill="#fff" stroke="#c6d3dd" stroke-width="1.3"/>
+<rect x="910" y="297" width="5" height="64" rx="2" fill="#607f94" stroke="none" stroke-width="1"/>
+<text x="924" y="320" class="heading" text-anchor="start">Operator Lifecycle Manager</text>
+<text x="924" y="342" class="detail" text-anchor="start">RHBK Operator  •  External Secrets Operator</text>
+<path d="M428 329 H461" fill="none" stroke="#294c69" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#arrow)"/>
+<path d="M873 329 H907" fill="none" stroke="#294c69" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#arrow)"/>
+<path d="M203 171 V195" fill="none" stroke="#197565" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#arrow-green)"/>
+<path d="M553 171 V195" fill="none" stroke="#294c69" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#arrow)"/>
+<path d="M1070 171 V195" fill="none" stroke="#6c4d9e" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#arrow-purple)"/>
+<rect x="44" y="395" width="1000" height="624" rx="10" fill="#f2f7fa" stroke="#cadfe9" stroke-width="1"/>
+<text x="58" y="417" class="section" text-anchor="start">DATA &amp; APPLICATION PLANE</text>
+<rect x="663" y="402" width="365" height="22" rx="10" fill="#e9eff3" stroke="none" stroke-width="1"/>
+<text x="845.5" y="417" class="small" text-anchor="middle">TLS routes for browser and API access</text>
+<rect x="58" y="435" width="230" height="114" rx="9" fill="#ffffff" stroke="#a8c2d4" stroke-width="1.3"/>
+<rect x="59" y="436" width="5" height="112" rx="2" fill="#39799f" stroke="none" stroke-width="1"/>
+<text x="73" y="459" class="heading" text-anchor="start">Airflow</text>
+<text x="73" y="481" class="detail" text-anchor="start">Webserver • scheduler</text>
+<text x="73" y="499" class="detail" text-anchor="start">DAG sync • LocalExecutor</text>
+<text x="73" y="517" class="detail" text-anchor="start">PostgreSQL metadata DB</text>
+<rect x="301" y="435" width="230" height="114" rx="9" fill="#ffffff" stroke="#a8c2d4" stroke-width="1.3"/>
+<rect x="302" y="436" width="5" height="112" rx="2" fill="#39799f" stroke="none" stroke-width="1"/>
+<text x="316" y="459" class="heading" text-anchor="start">JupyterHub</text>
+<text x="316" y="481" class="detail" text-anchor="start">Configurable HTTP proxy</text>
+<text x="316" y="499" class="detail" text-anchor="start">Hub + JupyterLab user pods</text>
+<text x="316" y="517" class="detail" text-anchor="start">Hub DB + workspace PVCs</text>
+<rect x="544" y="435" width="230" height="114" rx="9" fill="#ffffff" stroke="#a8c2d4" stroke-width="1.3"/>
+<rect x="545" y="436" width="5" height="112" rx="2" fill="#39799f" stroke="none" stroke-width="1"/>
+<text x="559" y="459" class="heading" text-anchor="start">Superset</text>
+<text x="559" y="481" class="detail" text-anchor="start">BI / dashboards</text>
+<text x="559" y="499" class="detail" text-anchor="start">Keycloak OAuth</text>
+<text x="559" y="517" class="detail" text-anchor="start">PostgreSQL metadata DB</text>
+<rect x="787" y="435" width="242" height="114" rx="9" fill="#ffffff" stroke="#a8c2d4" stroke-width="1.3"/>
+<rect x="788" y="436" width="5" height="112" rx="2" fill="#39799f" stroke="none" stroke-width="1"/>
+<text x="802" y="459" class="heading" text-anchor="start">MLflow</text>
+<text x="802" y="481" class="detail" text-anchor="start">OAuth2 Proxy → tracking</text>
+<text x="802" y="499" class="detail" text-anchor="start">PostgreSQL run metadata</text>
+<text x="802" y="517" class="detail" text-anchor="start">MinIO model artifacts</text>
+<rect x="58" y="604" width="230" height="94" rx="9" fill="#ffffff" stroke="#a8c2d4" stroke-width="1.3"/>
+<rect x="59" y="605" width="5" height="92" rx="2" fill="#39799f" stroke="none" stroke-width="1"/>
+<text x="73" y="628" class="heading" text-anchor="start">dbt REST API</text>
+<text x="73" y="650" class="detail" text-anchor="start">Internal transformation API</text>
+<text x="73" y="668" class="detail" text-anchor="start">Configure models / SQL target</text>
+<rect x="346" y="594" width="388" height="110" rx="9" fill="#e7f2f7" stroke="#6d9cb6" stroke-width="1.3"/>
+<rect x="347" y="595" width="5" height="108" rx="2" fill="#205674" stroke="none" stroke-width="1"/>
+<text x="361" y="618" class="heading" text-anchor="start">Trino distributed SQL</text>
+<text x="361" y="640" class="detail" text-anchor="start">Coordinator + worker • group-sync sidecar</text>
+<text x="361" y="658" class="detail" text-anchor="start">Keycloak OAuth2 / notebook JWT</text>
+<text x="361" y="676" class="detail" text-anchor="start">OPA authorization, row filters &amp; masks</text>
+<rect x="787" y="594" width="242" height="110" rx="9" fill="#ffffff" stroke="#a8c2d4" stroke-width="1.3"/>
+<rect x="788" y="595" width="5" height="108" rx="2" fill="#39799f" stroke="none" stroke-width="1"/>
+<text x="802" y="618" class="heading" text-anchor="start">Marquez</text>
+<text x="802" y="640" class="detail" text-anchor="start">OAuth2 Proxy → Web UI</text>
+<text x="802" y="658" class="detail" text-anchor="start">OpenLineage API</text>
+<text x="802" y="676" class="detail" text-anchor="start">PostgreSQL lineage DB</text>
+<path d="M173 549 V602" fill="none" stroke="#294c69" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="6 5" marker-end="url(#arrow)"/>
+<text x="182" y="581" class="label" text-anchor="start">orchestrate</text>
+<path d="M416 549 V592" fill="none" stroke="#294c69" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#arrow)"/>
+<text x="425" y="574" class="label" text-anchor="start">per-user JWT</text>
+<path d="M659 549 V592" fill="none" stroke="#294c69" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="6 5" marker-end="url(#arrow)"/>
+<text x="668" y="574" class="label" text-anchor="start">SQL</text>
+<text x="58" y="738" class="section" text-anchor="start">DATA LAYER</text>
+<rect x="58" y="757" width="264" height="94" rx="9" fill="#e8f5f1" stroke="#8cbdb1" stroke-width="1.3"/>
+<rect x="59" y="758" width="5" height="92" rx="2" fill="#147b68" stroke="none" stroke-width="1"/>
+<text x="73" y="781" class="heading" text-anchor="start">PostgreSQL domain data</text>
+<text x="73" y="803" class="detail" text-anchor="start">Operational / synthetic data</text>
+<text x="73" y="821" class="detail" text-anchor="start">Trino PostgreSQL connector</text>
+<rect x="348" y="757" width="360" height="94" rx="9" fill="#e8f5f1" stroke="#8cbdb1" stroke-width="1.3"/>
+<rect x="349" y="758" width="5" height="92" rx="2" fill="#147b68" stroke="none" stroke-width="1"/>
+<text x="363" y="781" class="heading" text-anchor="start">Iceberg REST Catalog 1.2</text>
+<text x="363" y="803" class="detail" text-anchor="start">REST API :8181 • JDBC catalog</text>
+<text x="363" y="821" class="detail" text-anchor="start">Separate PostgreSQL catalog DB</text>
+<rect x="734" y="757" width="295" height="94" rx="9" fill="#e8f5f1" stroke="#8cbdb1" stroke-width="1.3"/>
+<rect x="735" y="758" width="5" height="92" rx="2" fill="#147b68" stroke="none" stroke-width="1"/>
+<text x="749" y="781" class="heading" text-anchor="start">MinIO S3 object storage</text>
+<text x="749" y="803" class="detail" text-anchor="start">Warehouse • Parquet / metadata</text>
+<text x="749" y="821" class="detail" text-anchor="start">DAGs • raw data • ML artifacts</text>
+<path d="M454 704 V722 H190 V755" fill="none" stroke="#197565" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#arrow-green)"/>
+<path d="M528 704 V755" fill="none" stroke="#197565" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#arrow-green)"/>
+<path d="M627 704 V722 H881 V755" fill="none" stroke="#197565" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#arrow-green)"/>
+<text x="204" y="718" class="label" text-anchor="start">JDBC</text>
+<text x="539" y="742" class="label" text-anchor="start">REST</text>
+<text x="890" y="718" class="label" text-anchor="start">S3</text>
+<path d="M708 804 H732" fill="none" stroke="#197565" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#arrow-green)"/>
+<rect x="58" y="870" width="970" height="92" rx="7" fill="#ffffff" stroke="#cadfe9" stroke-width="1"/>
+<text x="72" y="891" class="heading" text-anchor="start">Cross-component integrations</text>
+<text x="72" y="911" class="detail" text-anchor="start">Airflow → MinIO DAG sync / PostgreSQL runtime connections; Airflow → Marquez OpenLineage events</text>
+<text x="72" y="931" class="detail" text-anchor="start">Notebook experiments → MLflow → MinIO artifacts; dbt → configured transformation target (not auto-wired)</text>
+<text x="72" y="951" class="detail" text-anchor="start">Iceberg REST manages catalog metadata; Trino reads/writes data and metadata objects in MinIO.</text>
+<rect x="1060" y="395" width="336" height="624" rx="10" fill="#f7f3fb" stroke="#d8c9ec" stroke-width="1"/>
+<text x="1074" y="417" class="section" text-anchor="start">SECURITY &amp; GOVERNANCE</text>
+<rect x="1074" y="435" width="308" height="111" rx="9" fill="#f5f0fc" stroke="#c4b4dd" stroke-width="1.3"/>
+<rect x="1075" y="436" width="5" height="109" rx="2" fill="#7451aa" stroke="none" stroke-width="1"/>
+<text x="1089" y="459" class="heading" text-anchor="start">Keycloak (RHBK)</text>
+<text x="1089" y="481" class="detail" text-anchor="start">OIDC realm: data-product-hub</text>
+<text x="1089" y="499" class="detail" text-anchor="start">Users, groups and token claims</text>
+<text x="1089" y="517" class="detail" text-anchor="start">Dedicated PostgreSQL database</text>
+<rect x="1074" y="566" width="308" height="69" rx="9" fill="#f5f0fc" stroke="#c4b4dd" stroke-width="1.3"/>
+<rect x="1075" y="567" width="5" height="67" rx="2" fill="#7451aa" stroke="none" stroke-width="1"/>
+<text x="1089" y="590" class="heading" text-anchor="start">OPAL server</text>
+<text x="1089" y="612" class="detail" text-anchor="start">Fetches reviewed policy from Git</text>
+<rect x="1074" y="657" width="308" height="76" rx="9" fill="#f5f0fc" stroke="#c4b4dd" stroke-width="1.3"/>
+<rect x="1075" y="658" width="5" height="74" rx="2" fill="#7451aa" stroke="none" stroke-width="1"/>
+<text x="1089" y="681" class="heading" text-anchor="start">OPAL client + OPA</text>
+<text x="1089" y="703" class="detail" text-anchor="start">Distributes / evaluates policy</text>
+<text x="1089" y="721" class="detail" text-anchor="start">Trino requests policy decisions</text>
+<path d="M1228 635 V655" fill="none" stroke="#6c4d9e" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#arrow-purple)"/>
+<rect x="1074" y="756" width="308" height="70" rx="9" fill="#f5f0fc" stroke="#c4b4dd" stroke-width="1.3"/>
+<rect x="1075" y="757" width="5" height="68" rx="2" fill="#7451aa" stroke="none" stroke-width="1"/>
+<text x="1089" y="780" class="heading" text-anchor="start">OpenBao</text>
+<text x="1089" y="802" class="detail" text-anchor="start">KV v2 • Shamir unseal • PVC</text>
+<rect x="1074" y="848" width="308" height="70" rx="9" fill="#f5f0fc" stroke="#c4b4dd" stroke-width="1.3"/>
+<rect x="1075" y="849" width="5" height="68" rx="2" fill="#7451aa" stroke="none" stroke-width="1"/>
+<text x="1089" y="872" class="heading" text-anchor="start">External Secrets Operator</text>
+<text x="1089" y="894" class="detail" text-anchor="start">SecretStore + ExternalSecret</text>
+<rect x="1074" y="940" width="308" height="65" rx="9" fill="#f5f0fc" stroke="#c4b4dd" stroke-width="1.3"/>
+<rect x="1075" y="941" width="5" height="63" rx="2" fill="#7451aa" stroke="none" stroke-width="1"/>
+<text x="1089" y="964" class="heading" text-anchor="start">Kubernetes Secrets</text>
+<text x="1089" y="986" class="detail" text-anchor="start">Application credentials / keys</text>
+<path d="M1228 826 V846" fill="none" stroke="#6c4d9e" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#arrow-purple)"/>
+<path d="M1228 918 V938" fill="none" stroke="#6c4d9e" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#arrow-purple)"/>
+<rect x="58" y="976" width="970" height="29" rx="5" fill="#dae8f1" stroke="none" stroke-width="1"/>
+<text x="72" y="995" class="small" text-anchor="start">Identity: Keycloak SSO + Trino group sync    |    Authorization: OPA at Trino    |    Secrets: ESO → workloads</text>
+<rect x="44" y="1030" width="1352" height="32" rx="6" fill="#dcece7" stroke="#b7d3ca" stroke-width="1"/>
+<text x="58" y="1051" class="label" text-anchor="start">PERSISTENCE   •   CSI dynamic storage / PVCs: OpenBao, databases, MinIO, Airflow DAGs/logs, Hub and per-user workspaces</text>
+<text x="36" y="1096" class="small" text-anchor="start">Solid arrows: core runtime or deployment flows   ·   Dashed arrows: configured / intended workflows   ·   Spark Standalone and legacy Hive are not deployed.</text>
+</svg>
