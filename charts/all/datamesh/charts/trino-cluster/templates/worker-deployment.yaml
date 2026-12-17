@@ -14,6 +14,8 @@ spec:
       app: trino-worker
   template:
     metadata:
+      annotations:
+        checksum/catalog: {{ include (print $.Template.BasePath "/configmap-catalog.yaml") . | sha256sum }}
       labels:
         app: trino-worker
         app.kubernetes.io/part-of: trino

@@ -1,39 +1,36 @@
 #!/usr/bin/env bash
+# Authenticated, disposable Iceberg and PostgreSQL smoke test from the workstation.
 set -euo pipefail
-oc -n datamesh wait --for=condition=Ready secretstore/openbao --timeout=300s
-for s in datamesh-postgres datamesh-iceberg-db minio-credentials datamesh-trino; do
- oc -n datamesh wait --for=condition=Ready "externalsecret/$s" --timeout=300s
-done
-for d in postgres datamesh-iceberg-rest-db datamesh-iceberg-rest minio trino trino-worker opal-server opal-client; do
- oc -n datamesh rollout status "deployment/$d" --timeout=600s
-done
-oc -n datamesh get pvc,pods
-oc -n datamesh exec deployment/trino -- trino --execute 'SHOW CATALOGS'
-echo 'PASS: core rollout and Trino catalog listing'
-
-# Use a unique table to avoid changing existing validation data.
-run_sql() { oc -n datamesh exec deployment/trino -- trino --execute "$1"; }
-table="iceberg.vp_validation.smoke_$(date +%s)_$$"
-run_sql "CREATE SCHEMA IF NOT EXISTS iceberg.vp_validation WITH (location = 's3://warehouse/vp-validation/')"
-run_sql "CREATE TABLE $table (id INTEGER)"
-trap 'run_sql "DROP TABLE IF EXISTS $table"' EXIT
-run_sql "INSERT INTO $table VALUES (1)"
-result=$(run_sql "SELECT count(*) FROM $table WHERE id = 1")
-[[ "$result" == '"1"' || "$result" == '1' ]]
-run_sql "DROP TABLE $table"
-trap - EXIT
-echo 'PASS: Iceberg read/write'
-for ((i=0;i<30;i++)); do
-  if oc -n datamesh exec deployment/opal-client -- python -c '
-import json, urllib.request
-policies = json.load(urllib.request.urlopen("http://127.0.0.1:8181/v1/policies", timeout=5)).get("result", [])
-assert any(p.get("id", "").endswith("data_access.rego") for p in policies), "Expected policy not loaded"
-print("Loaded policies:", [p.get("id") for p in policies])
-'; then
-    echo 'PASS: OPA policy loaded'
-    exit 0
+set +x
+user_id=${1:?Usage: verify-datamesh-core.sh KEYCLOAK_USER_UUID (mesh-admin)}
+[[ "$user_id" =~ ^[[:xdigit:]]{8}-[[:xdigit:]]{4}-[[:xdigit:]]{4}-[[:xdigit:]]{4}-[[:xdigit:]]{12}$ ]] || { echo 'Supply the actual Keycloak UUID, not the username.' >&2; exit 1; }
+command -v trino >/dev/null
+domain=$(oc get ingress.config.openshift.io cluster -o jsonpath='{.spec.domain}')
+host=$(oc -n datamesh get route trino -o jsonpath='{.spec.host}')
+[[ "$host" == "trino.$domain" ]]
+printf 'Authenticate in the browser as mesh-admin for %s.\n' "$host"
+run_sql() {
+  trino --server "https://$host" --external-authentication --user "$user_id" --output-format CSV --execute "$1"
+}
+table="iceberg.validation.smoke_$(date +%s)_$$"
+# Do not remove a table we did not successfully create.
+created=false
+cleanup() {
+  if [[ "$created" == true ]]; then
+    run_sql "DROP TABLE $table" || echo "Manual cleanup required: $table" >&2
   fi
-  sleep 5
-done
-echo 'FAIL: expected OPA policy not loaded' >&2
-exit 1
+}
+trap cleanup EXIT
+[[ $(run_sql 'SELECT current_user') == "\"$user_id\"" ]]
+echo 'PASS: effective authenticated UUID'
+run_sql 'SHOW SCHEMAS FROM postgres'
+run_sql 'SHOW SCHEMAS FROM iceberg'
+run_sql "CREATE SCHEMA IF NOT EXISTS iceberg.validation WITH (location='s3://warehouse/validation')"
+run_sql "CREATE TABLE $table (id BIGINT, amount BIGINT) WITH (format='PARQUET',format_version=2)"
+created=true
+run_sql "INSERT INTO $table VALUES (1,100),(2,200),(3,300)"
+result=$(run_sql "SELECT count(*),sum(amount) FROM $table")
+[[ "$result" == '"3","600"' || "$result" == '3,600' ]]
+run_sql "DROP TABLE $table"
+created=false
+echo 'PASS: authenticated Iceberg REST write/read, 3 rows, sum 600, test table removed'

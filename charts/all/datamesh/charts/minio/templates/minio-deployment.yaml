@@ -83,10 +83,16 @@ spec:
               key: AWS_SECRET_ACCESS_KEY
         image: quay.io/jpaulraj_se_jboss/minio-oss-mc:v3
         imagePullPolicy: {{ .Values.image.pullPolicy }}
+        readinessProbe:
+          exec:
+            command: [ /bin/sh, -ec, 'test -f /tmp/mc-config/bootstrap-complete && mc --config-dir /tmp/mc-config stat local/warehouse >/dev/null && mc --config-dir /tmp/mc-config stat local/mortgage >/dev/null' ]
+          periodSeconds: 15
+          timeoutSeconds: 10
         command:
           - /bin/sh
           - -ec
           - |
+            rm -f /tmp/mc-config/bootstrap-complete
             echo "Waiting for MinIO readiness..."
             until mc --config-dir /tmp/mc-config alias set local http://localhost:{{ .Values.service.ports.api }} \
               "$MINIO_ROOT_USER" "$MINIO_ROOT_PASSWORD"; do
@@ -109,6 +115,8 @@ spec:
             {{- end }}
 
             mc --config-dir /tmp/mc-config stat local/mortgage >/dev/null
-            echo "MinIO initialization complete; mortgage bucket verified."
+            mc --config-dir /tmp/mc-config stat local/warehouse >/dev/null
+            touch /tmp/mc-config/bootstrap-complete
+            echo "MinIO initialization complete; warehouse and mortgage buckets verified."
             # Keep the sidecar running for existing deployment behavior.
             tail -f /dev/null

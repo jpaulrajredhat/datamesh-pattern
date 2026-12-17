@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Resume-safe configuration of an already bootstrapped Data Mesh pattern."""
-import argparse, base64, getpass, json, os, pathlib, secrets, ssl, subprocess, urllib.request, urllib.parse, urllib.error
+import argparse, base64, getpass, json, os, pathlib, secrets, ssl, subprocess, time
+from keycloak_admin import AdminSession
 
 p=argparse.ArgumentParser(description=__doc__)
 p.add_argument('recovery', type=pathlib.Path)
@@ -14,7 +15,15 @@ def run(*args, **kw):
     return subprocess.run(args, check=True, **kw)
 def oc(*args):
     return json.loads(subprocess.check_output(['oc',*args,'-o','json']))
+def exists(ns, resource, timeout=600):
+    deadline=time.monotonic()+timeout
+    while time.monotonic()<deadline:
+        result=subprocess.run(['oc','-n',ns,'get',resource,'--ignore-not-found','-o','name'],check=True,capture_output=True,text=True)
+        if result.stdout.strip(): return
+        time.sleep(5)
+    raise RuntimeError('Timed out waiting for '+ns+'/'+resource)
 def wait(ns, resource, condition='Ready'):
+    exists(ns,resource)
     run('oc','-n',ns,'wait','--for=condition='+condition,resource,'--timeout=300s')
 def script(name, *args, **kw):
     run('bash','scripts/'+name,*map(str,args),**kw)
@@ -24,12 +33,13 @@ print('Target:',domain,flush=True)
 if (a.confirmed_domain if a.confirmed_domain is not None else input('Type cluster domain to confirm: ').strip())!=domain:
     raise SystemExit('Cancelled')
 # Keycloak infrastructure is an explicit prerequisite in this repository.
+exists('keycloak','route/keycloak')
 route=oc('-n','keycloak','get','route','keycloak')
 base='https://'+route['spec']['host']
 if base!='https://sso.'+domain:
     raise SystemExit('Keycloak route differs from pattern issuer; resolve before proceeding')
 oc('-n','keycloak','get','secret','keycloak-pgsql-user')
-if not a.recovery.is_file() or a.recovery.stat().st_mode & 0o077:
+if a.recovery.is_symlink() or not a.recovery.is_file() or a.recovery.stat().st_mode & 0o077:
     raise SystemExit('Initialize/unseal OpenBao first; recovery file must be private (chmod 600)')
 root=json.loads(a.recovery.read_text())['root_token']
 def bao(command,path,payload=None):
@@ -53,6 +63,19 @@ def ensure(path, desired, exact=False, target=None):
         bao('put',path,desired); old=bao('get',path)
     if not all(isinstance(old.get(k),str) and old[k] for k in desired): raise RuntimeError('Incomplete credential: '+path)
     if exact and any(old[k]!=v for k,v in desired.items()): raise RuntimeError('Credential mismatch: '+path)
+    for k in ('user','dbname','S3_URL'):
+        if k in desired and old[k]!=desired[k]:
+            raise RuntimeError('Unexpected fixed configuration: '+path+'/'+k)
+    if target:
+        ns,name=target
+        live=subprocess.check_output(['oc','-n',ns,'get','secret',name,'--ignore-not-found','-o','json'],text=True).strip()
+        if live:
+            data=json.loads(live)['data']
+            # Kubernetes keys on these base credential secrets are identical to KV keys.
+            for k in desired:
+                if k not in data or base64.b64decode(data[k]).decode()!=old[k]:
+                    raise RuntimeError('Existing Kubernetes credential differs; review '+ns+'/'+name)
+
     print('Verified',path,flush=True)
     return old
 
@@ -71,36 +94,65 @@ for path,values,target in [
  ('superset',dict(password=rnd(),secret_key=rnd(),admin_password=rnd()),'datamesh-superset'),
  ('marquez-db',dict(password=rnd()),'datamesh-marquez-db'),
  ('mlflow',dict(password=rnd(),access_key='mlflow-'+secrets.token_hex(6),secret_key=rnd()),'datamesh-mlflow'),
- ('trino-group-sync',{'client-secret':rnd()},'datamesh-trino-group-sync')]:
+ ('trino-group-sync',{'client-secret':rnd()},'trino-group-sync')]:
     ensure('secret/datamesh/'+path,values,target=('datamesh',target))
 client=ensure('secret/keycloak/datamesh-clients',{'client-secret':rnd()},target=('keycloak','datamesh-client-credentials'))
 ensure('secret/datamesh/trino-oauth2',{'client-secret':client['client-secret']},exact=True,target=('datamesh','datamesh-trino-oauth2'))
-for ns in ('datamesh','keycloak'):
+# Wait for independent Argo applications to create these objects before using them.
+for ns, names in {
+    'datamesh': ('datamesh-postgres','datamesh-iceberg-db','minio-credentials','datamesh-trino',
+                 'datamesh-airflow','datamesh-superset','datamesh-marquez-db','datamesh-mlflow',
+                 'trino-group-sync','datamesh-trino-oauth2','datamesh-airflow-oauth',
+                 'datamesh-superset-oauth','datamesh-jupyterhub','datamesh-mlflow-oauth','datamesh-marquez-oauth'),
+    'keycloak': ('datamesh-client-credentials','keycloak-pgsql-user'),
+}.items():
+    for name in names: exists(ns,'externalsecret/'+name)
     run('oc','-n',ns,'annotate','externalsecret','--all','force-sync='+secrets.token_hex(8),'--overwrite')
 script('verify-datamesh-security-secrets.sh')
 ctx=ssl.create_default_context(cafile=a.ca_file)
+# Keycloak CR readiness alone does not establish ingress/DNS readiness.
+import urllib.request, urllib.error
+deadline=time.monotonic()+300
+while time.monotonic()<deadline:
+    try:
+        with urllib.request.urlopen(base+'/realms/master/.well-known/openid-configuration',context=ctx,timeout=10) as response:
+            if json.load(response)['issuer']!=base+'/realms/master':
+                raise RuntimeError('Keycloak master issuer mismatch')
+        break
+    except (OSError, urllib.error.URLError):
+        time.sleep(5)
+else: raise RuntimeError('Keycloak HTTPS discovery unavailable; verify route, service and CA')
 admin=input('Keycloak master admin username [temp-admin]: ').strip() or 'temp-admin'
 password=getpass.getpass('Keycloak admin password: ')
-def token():
-    data=urllib.parse.urlencode(dict(client_id='admin-cli',grant_type='password',username=admin,password=password)).encode()
-    with urllib.request.urlopen(base+'/realms/master/protocol/openid-connect/token',data=data,context=ctx,timeout=30) as r: return json.load(r)['access_token']
-def realm_exists(t):
-    req=urllib.request.Request(base+'/admin/realms/data-product-hub',headers={'Authorization':'Bearer '+t})
-    try:
-        with urllib.request.urlopen(req,context=ctx,timeout=30): return True
-    except urllib.error.HTTPError as e:
-        if e.code==404: return False
-        raise
-
-t=token(); env=dict(os.environ,KC_TOKEN=t,TRINO_GROUP_SYNC_SECRET=bao('get','secret/datamesh/trino-group-sync')['client-secret'])
-args=['--sso-url',base,'--trino-url','https://trino.'+domain]
+credentials=dict(username=admin,password=password)
+session=AdminSession(base,ctx,credentials=credentials)
+# The installer passes admin credentials via stdin only, never process arguments or files.
+admin_input=json.dumps(credentials)
+env=dict(os.environ,TRINO_GROUP_SYNC_SECRET=bao('get','secret/datamesh/trino-group-sync')['client-secret'])
+env.pop('KC_TOKEN',None)
+args=['--sso-url',base,'--trino-url','https://trino.'+domain,'--admin-stdin']
 if a.ca_file: args+=['--ca-file',a.ca_file]
-if realm_exists(t): args+=['--group-sync-only']
-run('python3','scripts/provision-datamesh-realm.py',*args,env=env)
+if session.request('GET','/admin/realms/data-product-hub',missing=True) is not None:
+    args+=['--group-sync-only']
+run('python3','scripts/provision-datamesh-realm.py',*args,env=env,input=admin_input,text=True)
+exists('datamesh','deployment/minio')
 run('oc','-n','datamesh','rollout','status','deployment/minio','--timeout=600s')
 script('openbao-seed-mlflow.sh',a.recovery)
-env=dict(os.environ,KC_TOKEN=token())
-run('python3','scripts/provision-datamesh-sso.py',str(a.recovery),'--sso-url',base,*(['--ca-file',a.ca_file] if a.ca_file else []),env=env)
+# Routes may appear before admission. Wait for each actual TLS route.
+for route_name in ('airflow-webserver','superset','jupyterhub','mlflow','marquez-web'):
+    exists('datamesh','route/'+route_name)
+    deadline=time.monotonic()+300
+    while time.monotonic()<deadline:
+        route=oc('-n','datamesh','get','route',route_name)
+        host=route['spec']['host']
+        if route['spec'].get('tls') and any(i.get('host')==host and any(c.get('type')=='Admitted' and c.get('status')=='True' for c in i.get('conditions',[])) for i in route.get('status',{}).get('ingress',[])):
+            break
+        time.sleep(5)
+    else: raise RuntimeError('TLS route not admitted: '+route_name)
+ca_args=['--ca-file',a.ca_file] if a.ca_file else []
+run('python3','scripts/provision-datamesh-sso.py',str(a.recovery),'--sso-url',base,'--admin-stdin',*ca_args,input=admin_input,text=True)
+# Demo user password prompts must use the real terminal, not the piped admin JSON.
 if a.demo_users:
-    run('python3','scripts/provision-datamesh-users.py',env=dict(os.environ,SSO_URL=base))
+    run('python3','scripts/provision-datamesh-users.py','--admin-stdin',*ca_args,
+        env=dict(os.environ,SSO_URL=base),input=admin_input,text=True)
 print('Configuration complete. Run scripts/validate-pattern.sh; browser and authorization tests remain.')

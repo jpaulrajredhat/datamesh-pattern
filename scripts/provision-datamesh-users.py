@@ -1,12 +1,20 @@
 #!/usr/bin/env python3
 
 import os
+import argparse
+import ssl
+import sys
+from keycloak_admin import AdminSession, add_admin_args
 import json
 import getpass
 import urllib.request
 import urllib.parse
 import urllib.error
 
+parser = argparse.ArgumentParser(description="Provision disposable demonstration users only")
+parser.add_argument('--ca-file')
+add_admin_args(parser)
+args = parser.parse_args()
 SSO = os.environ["SSO_URL"].rstrip("/")
 REALM = "data-product-hub"
 
@@ -19,63 +27,15 @@ USERS = {
     "unauthorized-user": None,
 }
 
-ADMIN = input("Keycloak admin username [temp-admin]: ").strip()
-ADMIN = ADMIN or "temp-admin"
-PASSWORD = getpass.getpass("Keycloak admin password: ")
-
-
-def get_token():
-    data = urllib.parse.urlencode({
-        "client_id": "admin-cli",
-        "grant_type": "password",
-        "username": ADMIN,
-        "password": PASSWORD,
-    }).encode()
-
-    req = urllib.request.Request(
-        f"{SSO}/realms/master/protocol/openid-connect/token",
-        data=data,
-        headers={
-            "Content-Type": "application/x-www-form-urlencoded"
-        },
-    )
-
-    with urllib.request.urlopen(req, timeout=30) as response:
-        return json.load(response)["access_token"]
-
-
-TOKEN = get_token()
-BASE = f"{SSO}/admin/realms/{REALM}"
-
+session = AdminSession.from_args(SSO, ssl.create_default_context(cafile=args.ca_file),
+                                 args, prompt_password=True)
+if args.admin_stdin:
+    # The parent supplied admin JSON on stdin; restore a terminal for demo prompts.
+    sys.stdin = open('/dev/tty')
+BASE = f"/admin/realms/{REALM}"
 
 def api(method, path, payload=None):
-    global TOKEN
-
-    for attempt in range(2):
-        req = urllib.request.Request(
-            BASE + path,
-            data=json.dumps(payload).encode()
-            if payload is not None else None,
-            headers={
-                "Authorization": f"Bearer {TOKEN}",
-                "Content-Type": "application/json",
-            },
-            method=method,
-        )
-
-        try:
-            with urllib.request.urlopen(req, timeout=30) as response:
-                body = response.read()
-                return json.loads(body) if body else None
-
-        except urllib.error.HTTPError as exc:
-            if exc.code == 401 and attempt == 0:
-                TOKEN = get_token()
-                continue
-            raise RuntimeError(
-                f"{method} {path}: HTTP {exc.code}"
-            ) from None
-
+    return session.request(method, BASE + path, payload)
 
 def find_user(username):
     query = urllib.parse.urlencode({
@@ -133,6 +93,8 @@ for username, group_path in USERS.items():
             "enabled": True,
             "firstName": username,
             "lastName": "Validation",
+            "email": username + "@example.invalid",
+            "emailVerified": True,
             "credentials": [{
                 "type": "password",
                 "value": password,
@@ -164,7 +126,7 @@ print("\n===== Correct extra fraud parent memberships =====")
 
 parent_id = find_group("/fraud")["id"]
 
-for username in ("fraud-na-user", "fraud-eu-user"):
+for username in ("fraud-na-user", "fraud-eu-user", "fraud-apac-user"):
     user = find_user(username)
     user_id = user["id"]
 

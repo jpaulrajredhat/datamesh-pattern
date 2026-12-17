@@ -27,6 +27,11 @@ if [[ $(jq -r .initialized <<<"$state") == false ]]; then
   jq -e '(.unseal_keys_b64|length)==3 and (.root_token|length)>0' "$file" >/dev/null || { echo 'Invalid recovery output; preserve file and investigate' >&2; exit 1; }
   echo 'Initialized. Securely back up recovery material before proceeding.'
 else
+  # Existing cluster: do not attempt an unseal or configuration without recovery material.
+  [[ -f "$file" && ! -L "$file" ]] || { echo 'Existing OpenBao requires its original private recovery JSON.' >&2; exit 1; }
+  jq -e '(.root_token|strings|length)>0 and (.unseal_keys_b64|length)==3' "$file" >/dev/null || {
+    echo 'Existing recovery JSON is incomplete; do not reinitialize.' >&2; exit 1
+  }
   echo 'Already initialized; existing data preserved.'
 fi
 status || exit 1

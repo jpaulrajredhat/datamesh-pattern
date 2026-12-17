@@ -38,6 +38,8 @@ spec:
   hostname:
     hostname: {{ printf "https://sso.%s" (required "global.localClusterDomain is required" .Values.global.localClusterDomain) | quote }}
     strict: true
+  proxy:
+    headers: xforwarded
   ingress:
     enabled: false
 ---
@@ -45,6 +47,8 @@ apiVersion: route.openshift.io/v1
 kind: Route
 metadata:
   name: keycloak
+  annotations:
+    haproxy.router.openshift.io/set-forwarded-headers: replace
 spec:
   host: {{ printf "sso.%s" (required "global.localClusterDomain is required" .Values.global.localClusterDomain) | quote }}
   to:

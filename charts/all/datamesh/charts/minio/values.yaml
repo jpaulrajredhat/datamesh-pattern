@@ -9,6 +9,7 @@ service:
     api: 9000
     console: 9001
 buckets:
+- warehouse
 - mortgage
 - marquez
 - audit
@@ -25,7 +26,6 @@ persistence:
   enabled: false
   pvc: false
   size: 5Gi
-  path: /Users/jpaulraj/datamesh-ocplocal/minio-data
   accessModes:
   - ReadWriteOnce
   mountPath: /data

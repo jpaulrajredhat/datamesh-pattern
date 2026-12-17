@@ -2,6 +2,7 @@
 """Provision application SSO without rotating existing credentials."""
 import argparse, base64, getpass, json, os, secrets, ssl, subprocess, sys
 import urllib.request, urllib.parse, urllib.error
+from keycloak_admin import AdminSession, add_admin_args
 
 
 def main():
@@ -10,6 +11,7 @@ def main():
     p.add_argument('--ca-file')
     p.add_argument('--namespace', default='datamesh')
     p.add_argument('--sso-url')
+    add_admin_args(p)
     a = p.parse_args()
     def oc(*args):
         return json.loads(subprocess.check_output(['oc', *args]))
@@ -19,17 +21,12 @@ def main():
     if u.scheme != 'https' or not u.hostname or u.username or u.path or u.query or u.fragment:
         raise RuntimeError('SSO URL must be an HTTPS origin')
     ctx = ssl.create_default_context(cafile=a.ca_file)
-    token = os.environ.get('KC_TOKEN') or getpass.getpass('Keycloak master admin access token: ')
+    session = AdminSession.from_args(base, ctx, a)
     with open(a.recovery) as f:
         root_token = json.load(f)['root_token']
     root = base + '/admin/realms/data-product-hub'
     def req(method, path, data=None):
-        r = urllib.request.Request(root+path, method=method, data=None if data is None else json.dumps(data).encode(), headers={'Authorization':'Bearer '+token,'Content-Type':'application/json'})
-        try:
-            with urllib.request.urlopen(r, context=ctx, timeout=30) as f:
-                b=f.read(); return json.loads(b) if b else None
-        except urllib.error.HTTPError as e:
-            raise RuntimeError(f'Keycloak {method} {path}: HTTP {e.code}') from None
+        return session.request(method, root+path, data)
     def bao(command, path, payload=None, cas=None):
         # Fixed shell program; credentials travel over stdin only.
         args = ['oc','-n','openbao','exec','-i','openbao-0','--','sh','-ec',
@@ -114,11 +111,18 @@ def main():
         subprocess.run(['oc','-n',a.namespace,'wait','--for=condition=Ready','externalsecret/'+name,'--timeout=180s'],check=True)
         es=oc('-n',a.namespace,'get','externalsecret',name,'-o','json')
         target=es['spec'].get('target',{}).get('name',name)
-        actual=oc('-n',a.namespace,'get','secret',target,'-o','json')['data']
+        expected={}
         for item in es['spec']['data']:
             ref=item['remoteRef']; source,_=bao('get',ref['key'].removeprefix('datamesh/'))
-            if base64.b64decode(actual[item['secretKey']]).decode()!=source[ref['property']]:
-                raise RuntimeError('Secret not yet reconciled: '+name+'; rerun after ESO refresh')
+            expected[item['secretKey']]=source[ref['property']]
+        deadline=time.monotonic()+180
+        while time.monotonic()<deadline:
+            raw=subprocess.check_output(['oc','-n',a.namespace,'get','secret',target,'--ignore-not-found','-o','json'],text=True)
+            actual=json.loads(raw).get('data',{}) if raw.strip() else {}
+            if all(k in actual and base64.b64decode(actual[k]).decode()==v for k,v in expected.items()):
+                break
+            time.sleep(5)
+        else: raise RuntimeError('Secret not yet reconciled: '+name+'; rerun after ESO refresh')
     print('All five application secrets verified against OpenBao. Browser login tests remain.')
 
 if __name__=='__main__':

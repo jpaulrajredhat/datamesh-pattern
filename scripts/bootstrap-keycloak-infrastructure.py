@@ -5,7 +5,7 @@ p=argparse.ArgumentParser(description=__doc__)
 p.add_argument('recovery',type=pathlib.Path)
 p.add_argument('--confirmed-domain')
 a=p.parse_args()
-if a.recovery.stat().st_mode & 0o077: raise SystemExit('Recovery file must be private')
+if a.recovery.is_symlink() or not a.recovery.is_file() or a.recovery.stat().st_mode & 0o077: raise SystemExit('Recovery file must be private')
 root=json.loads(a.recovery.read_text())['root_token']
 def run(*args,**kw): return subprocess.run(args,check=True,**kw)
 def get(*args): return subprocess.check_output(['oc',*args],text=True).strip()

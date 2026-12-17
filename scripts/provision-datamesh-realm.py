@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
 import os
 import argparse, base64, getpass, json, ssl, subprocess, urllib.request, urllib.error, urllib.parse
+from keycloak_admin import AdminSession, add_admin_args
 p=argparse.ArgumentParser()
 p.add_argument('--sso-url', required=True)
 p.add_argument('--trino-url', required=True)
 p.add_argument('--ca-file')
 p.add_argument('--group-sync-only', action='store_true')
+add_admin_args(p)
 a=p.parse_args()
 for url in (a.sso_url,a.trino_url):
     u=urllib.parse.urlsplit(url)
@@ -13,18 +15,11 @@ for url in (a.sso_url,a.trino_url):
 base=a.sso_url.rstrip('/')
 ctx=ssl.create_default_context(cafile=a.ca_file)
 realm='data-product-hub'
-secret=None if a.group_sync_only else json.loads(subprocess.check_output(['oc','-n','keycloak','get','secret','datamesh-client-credentials','-o','json']))
-client_secret=None if a.group_sync_only else base64.b64decode(secret['data']['client-secret']).decode()
-token=(os.environ.get('KC_TOKEN') or getpass.getpass('Keycloak admin access token (master realm): ')).strip()
+secret=json.loads(subprocess.check_output(['oc','-n','keycloak','get','secret','datamesh-client-credentials','-o','json']))
+client_secret=base64.b64decode(secret['data']['client-secret']).decode()
+session=AdminSession.from_args(base,ctx,a)
 def req(method,path,data=None,missing=False):
-    body=None if data is None else json.dumps(data).encode()
-    r=urllib.request.Request(base+path,data=body,method=method,headers={'Authorization':'Bearer '+token,'Content-Type':'application/json'})
-    try:
-        with urllib.request.urlopen(r,context=ctx,timeout=30) as f:
-            b=f.read(); return json.loads(b) if b else None
-    except urllib.error.HTTPError as e:
-        if missing and e.code==404: return None
-        raise RuntimeError(f'{method} {path}: HTTP {e.code}') from None
+    return session.request(method,path,data,missing)
 root='/admin/realms/'+realm
 def provision_sync():
     sync_secret=os.environ.get('TRINO_GROUP_SYNC_SECRET') or getpass.getpass('OpenBao trino-group-sync client secret: ')
@@ -82,6 +77,20 @@ def provision_sync():
             raise RuntimeError(f'Group sync Admin API {endpoint}: HTTP {exc.code}') from None
     print('Group synchronization client ready; introspection and Admin APIs verified')
 if a.group_sync_only:
+    # Resume verifies the existing realm before administering group sync.
+    if not req('GET',root).get('enabled'):
+        raise RuntimeError('Existing Data Mesh realm is disabled')
+    matches=[c for c in req('GET',root+'/clients?clientId=trino') if c['clientId']=='trino']
+    if len(matches)!=1:
+        raise RuntimeError('Expected exactly one Trino client')
+    cid=matches[0]['id']
+    client=req('GET',root+'/clients/'+cid)
+    if not client.get('enabled') or client.get('publicClient') or not client.get('standardFlowEnabled') or client.get('directAccessGrantsEnabled') or client.get('serviceAccountsEnabled') or client.get('redirectUris')!=[a.trino_url.rstrip('/')+'/oauth2/callback']:
+        raise RuntimeError('Review existing Trino client configuration')
+    if req('GET',root+'/clients/'+cid+'/client-secret')['value']!=client_secret:
+        raise RuntimeError('Trino client credential mismatch; refusing rotation')
+    for path in ('/datamesh-admin','/mortgage','/fraud/NA','/fraud/EU','/fraud/APAC'):
+        req('GET',root+'/group-by-path'+urllib.parse.quote(path,safe='/'))
     provision_sync()
     raise SystemExit(0)
 if req('GET',root,missing=True) is not None:

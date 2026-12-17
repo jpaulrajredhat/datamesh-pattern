@@ -15,6 +15,7 @@ spec:
   template:
     metadata:
       annotations:
+        checksum/catalog: {{ include (print $.Template.BasePath "/configmap-catalog.yaml") . | sha256sum }}
         {{- if and .Values.keycloak.enabled .Values.groupSync.enabled }}
         checksum/group-sync: {{ include (print $.Template.BasePath "/group-sync-script.yaml") . | sha256sum }}
         {{- end }}
