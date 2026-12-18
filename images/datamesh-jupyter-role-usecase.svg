@@ -1,0 +1,140 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="1030" viewBox="0 0 1440 1030" role="img" aria-labelledby="title desc">
+<title id="title">JupyterHub group-based notebook workspace and governed data access</title>
+<desc id="desc">Users sign in to Keycloak. JupyterHub admits configured groups, rejects users without membership, and creates a personal KubeSpawner notebook pod and UUID-based persistent workspace for admitted users. All admitted users receive the same packaged samples. The per-user token broker connects notebooks to Trino, which delegates authorization and filters to OPA with Keycloak group synchronization.</desc>
+<defs>
+<marker id="arrow" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto"><path d="M0 0 L9 4.5 L0 9Z" fill="#294c69"/></marker>
+<marker id="green" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto"><path d="M0 0 L9 4.5 L0 9Z" fill="#197565"/></marker>
+<marker id="red" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto"><path d="M0 0 L9 4.5 L0 9Z" fill="#a44b42"/></marker>
+</defs>
+<style>
+text{font-family:"DejaVu Sans",Arial,sans-serif}
+.title{font-size:31px;font-weight:700;fill:#152a3a}
+.subtitle{font-size:15px;fill:#526777}
+.section{font-size:15px;font-weight:700;letter-spacing:.6px;fill:#29485a}
+.heading{font-size:18px;font-weight:700;fill:#183748}
+.detail{font-size:13.5px;fill:#405c70}
+.small{font-size:12.5px;fill:#486276}
+.label{font-size:13px;font-weight:700;fill:#29485a}
+.light{font-size:14px;font-weight:700;fill:white}
+</style>
+<rect x="0" y="0" width="1440" height="1030" rx="0" fill="#f5f8fa"/>
+<text x="36" y="43" class="title" text-anchor="start">JupyterHub: user-group-based notebook access</text>
+<text x="36" y="69" class="subtitle" text-anchor="start">Data Mesh use case • Keycloak identity → private workspace → governed SQL</text>
+<rect x="36" y="94" width="345" height="526" rx="8" fill="#ffffff" stroke="#b6c9d6" stroke-width="1.3"/>
+<rect x="36" y="94" width="345" height="36" rx="8" fill="#213b4c"/>
+<text x="53" y="117" class="light" text-anchor="start">DEMONSTRATION USERS</text>
+<rect x="49" y="143" width="319" height="68" rx="5" fill="#edf5f4"/>
+<text x="62" y="162" class="label" text-anchor="start">Mesh administrator</text>
+<text x="62" y="181" class="small" text-anchor="start">mesh-admin</text>
+<text x="62" y="198" class="detail" text-anchor="start">/datamesh-admin</text>
+<rect x="49" y="219" width="319" height="68" rx="5" fill="#edf5f4"/>
+<text x="62" y="238" class="label" text-anchor="start">Mortgage analyst</text>
+<text x="62" y="257" class="small" text-anchor="start">mortgage-user</text>
+<text x="62" y="274" class="detail" text-anchor="start">/mortgage</text>
+<rect x="49" y="295" width="319" height="68" rx="5" fill="#edf5f4"/>
+<text x="62" y="314" class="label" text-anchor="start">Fraud analyst • North America</text>
+<text x="62" y="333" class="small" text-anchor="start">fraud-na-user</text>
+<text x="62" y="350" class="detail" text-anchor="start">/fraud/NA</text>
+<rect x="49" y="371" width="319" height="68" rx="5" fill="#edf5f4"/>
+<text x="62" y="390" class="label" text-anchor="start">Fraud analyst • Europe</text>
+<text x="62" y="409" class="small" text-anchor="start">fraud-eu-user</text>
+<text x="62" y="426" class="detail" text-anchor="start">/fraud/EU</text>
+<rect x="49" y="447" width="319" height="68" rx="5" fill="#edf5f4"/>
+<text x="62" y="466" class="label" text-anchor="start">Fraud analyst • Asia Pacific</text>
+<text x="62" y="485" class="small" text-anchor="start">fraud-apac-user</text>
+<text x="62" y="502" class="detail" text-anchor="start">/fraud/APAC</text>
+<rect x="49" y="523" width="319" height="68" rx="5" fill="#f9eded"/>
+<text x="62" y="542" class="label" text-anchor="start">Unauthorized user</text>
+<text x="62" y="561" class="small" text-anchor="start">unauthorized-user</text>
+<text x="62" y="578" class="detail" text-anchor="start">No allowed group</text>
+<text x="53" y="611" class="small" text-anchor="start">Groups are policy inputs, not notebook templates.</text>
+<rect x="425" y="94" width="410" height="101" rx="8" fill="#f0eaf8" stroke="#c6b4df" stroke-width="1.3"/>
+<text x="439" y="119" class="heading" text-anchor="start">Keycloak OIDC</text>
+<text x="439" y="141" class="detail" text-anchor="start">Realm: data-product-hub</text>
+<text x="439" y="160" class="detail" text-anchor="start">Authenticates user; returns sub + groups</text>
+<rect x="425" y="232" width="410" height="118" rx="8" fill="#e8f1f8" stroke="#a9c5d8" stroke-width="1.3"/>
+<text x="439" y="257" class="heading" text-anchor="start">JupyterHub admission</text>
+<text x="439" y="279" class="detail" text-anchor="start">OAuth authenticator checks allowedGroups</text>
+<text x="439" y="298" class="detail" text-anchor="start">Hub user identity = Keycloak sub (UUID)</text>
+<text x="439" y="317" class="detail" text-anchor="start">Refresh identity before spawning</text>
+<path d="M381 162H425" fill="none" stroke="#294c69" stroke-width="2" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<path d="M630 195V232" fill="none" stroke="#294c69" stroke-width="2" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<path d="M630 372 L835 420 L630 468 L425 420 Z" fill="#fff8e9" stroke="#b18d44" stroke-width="1.4"/>
+<text x="630" y="417" class="label" text-anchor="middle">Member of an allowed group?</text>
+<text x="630" y="435" class="small" text-anchor="middle">Admin group grants Hub admin role</text>
+<path d="M630 350V372" fill="none" stroke="#294c69" stroke-width="2" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<rect x="425" y="505" width="410" height="114" rx="8" fill="#f9eded" stroke="#d6a9a4" stroke-width="1.3"/>
+<text x="439" y="530" class="heading" text-anchor="start">Access denied</text>
+<text x="439" y="552" class="detail" text-anchor="start">No allowed group → no Hub admission</text>
+<text x="439" y="571" class="detail" text-anchor="start">No new notebook pod or workspace</text>
+<text x="650" y="489" class="label" text-anchor="start">NO</text>
+<path d="M630 468V505" fill="none" stroke="#a44b42" stroke-width="2" stroke-linejoin="round" marker-end="url(#red)"/>
+<rect x="880" y="94" width="524" height="526" rx="8" fill="#ffffff" stroke="#b6c9d6" stroke-width="1.3"/>
+<rect x="880" y="94" width="524" height="36" rx="8" fill="#213b4c"/>
+<text x="896" y="117" class="light" text-anchor="start">OPENSHIFT • PERSONAL NOTEBOOK WORKSPACE</text>
+<rect x="897" y="148" width="490" height="95" rx="8" fill="#e8f1f8" stroke="#a9c5d8" stroke-width="1.3"/>
+<text x="911" y="173" class="heading" text-anchor="start">KubeSpawner</text>
+<text x="911" y="195" class="detail" text-anchor="start">Start a single-user JupyterLab pod</text>
+<text x="911" y="214" class="detail" text-anchor="start">Common notebook image and resource settings</text>
+<rect x="897" y="267" width="490" height="109" rx="8" fill="#e6f4ef" stroke="#a1c7bd" stroke-width="1.3"/>
+<text x="911" y="292" class="heading" text-anchor="start">Persistent workspace</text>
+<text x="911" y="314" class="detail" text-anchor="start">PVC: jupyterhub-workspace-{username}</text>
+<text x="911" y="333" class="detail" text-anchor="start">username is the Keycloak sub (UUID)</text>
+<text x="911" y="352" class="detail" text-anchor="start">10Gi default; mount at /workspace</text>
+<rect x="897" y="400" width="490" height="104" rx="8" fill="#e6f4ef" stroke="#a1c7bd" stroke-width="1.3"/>
+<text x="911" y="425" class="heading" text-anchor="start">Seed workspace</text>
+<text x="911" y="447" class="detail" text-anchor="start">Init container copies packaged sample notebooks</text>
+<text x="911" y="466" class="detail" text-anchor="start">First initialization only; existing files preserved</text>
+<text x="911" y="485" class="detail" text-anchor="start">Same shared sample set for every admitted user</text>
+<rect x="897" y="528" width="490" height="77" rx="8" fill="#e8f1f8" stroke="#a9c5d8" stroke-width="1.3"/>
+<text x="911" y="553" class="heading" text-anchor="start">JupyterLab</text>
+<text x="911" y="575" class="detail" text-anchor="start">User creates/edits notebooks in /workspace</text>
+<text x="911" y="594" class="detail" text-anchor="start">Stop/start retains the personal PVC</text>
+<path d="M835 420H857V195H897" fill="none" stroke="#197565" stroke-width="2" stroke-linejoin="round" marker-end="url(#green)"/>
+<text x="840" y="405" class="label" text-anchor="start">YES</text>
+<path d="M1142 243V267" fill="none" stroke="#294c69" stroke-width="2" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<path d="M1142 376V400" fill="none" stroke="#294c69" stroke-width="2" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<path d="M1142 504V528" fill="none" stroke="#294c69" stroke-width="2" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<rect x="36" y="649" width="1368" height="291" rx="8" fill="#ffffff" stroke="#b6c9d6" stroke-width="1.3"/>
+<rect x="36" y="649" width="1368" height="36" rx="8" fill="#213b4c"/>
+<text x="53" y="672" class="light" text-anchor="start">GOVERNED QUERY • PER-USER IDENTITY AND POLICY ENFORCEMENT</text>
+<path d="M1142 620V640H24V744H54" fill="none" stroke="#294c69" stroke-width="2" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<rect x="54" y="700" width="340" height="89" rx="8" fill="#e8f1f8" stroke="#a9c5d8" stroke-width="1.3"/>
+<text x="68" y="725" class="heading" text-anchor="start">Notebook connector</text>
+<text x="68" y="747" class="detail" text-anchor="start">datamesh.connect()</text>
+<text x="68" y="766" class="detail" text-anchor="start">Uses the running user's Hub token</text>
+<rect x="421" y="700" width="330" height="89" rx="8" fill="#f0eaf8" stroke="#c6b4df" stroke-width="1.3"/>
+<text x="435" y="725" class="heading" text-anchor="start">JupyterHub token broker</text>
+<text x="435" y="747" class="detail" text-anchor="start">Returns the user's Keycloak access token</text>
+<text x="435" y="766" class="detail" text-anchor="start">Checks subject, expiry and Trino audience</text>
+<rect x="778" y="700" width="315" height="89" rx="8" fill="#e6f4ef" stroke="#a1c7bd" stroke-width="1.3"/>
+<text x="792" y="725" class="heading" text-anchor="start">Trino + OPA</text>
+<text x="792" y="747" class="detail" text-anchor="start">Validate JWT; resolve synced groups</text>
+<text x="792" y="766" class="detail" text-anchor="start">Allow/deny, row filters, column masks</text>
+<rect x="1120" y="700" width="266" height="89" rx="8" fill="#e6f4ef" stroke="#a1c7bd" stroke-width="1.3"/>
+<text x="1134" y="725" class="heading" text-anchor="start">Data sources</text>
+<text x="1134" y="747" class="detail" text-anchor="start">Iceberg REST + MinIO</text>
+<text x="1134" y="766" class="detail" text-anchor="start">Domain PostgreSQL</text>
+<path d="M394 744H421" fill="none" stroke="#294c69" stroke-width="2" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<path d="M224 789V799H935V789" fill="none" stroke="#294c69" stroke-width="2" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<rect x="460" y="790" width="220" height="17" rx="1" fill="#ffffff"/>
+<text x="570" y="803" class="small" text-anchor="middle">SQL + returned JWT</text>
+<path d="M1093 744H1120" fill="none" stroke="#294c69" stroke-width="2" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<rect x="54" y="808" width="1332" height="112" rx="6" fill="#f1f5f7" stroke="#d6e1e7" stroke-width="1.3"/>
+<text x="68" y="830" class="section" text-anchor="start">EXPECTED POLICY OUTCOMES — verify with synthetic test data</text>
+<text x="68" y="854" class="label" text-anchor="start">Mesh admin</text>
+<text x="68" y="875" class="small" text-anchor="start">Administrative queries</text>
+<text x="68" y="894" class="small" text-anchor="start">per reviewed policy</text>
+<text x="405" y="854" class="label" text-anchor="start">Mortgage</text>
+<text x="405" y="875" class="small" text-anchor="start">Mortgage domain only</text>
+<text x="405" y="894" class="small" text-anchor="start">unrelated domain denied</text>
+<text x="738" y="854" class="label" text-anchor="start">Fraud NA / EU / APAC</text>
+<text x="738" y="875" class="small" text-anchor="start">Matching regional rows only</text>
+<text x="738" y="894" class="small" text-anchor="start">sensitive fields masked</text>
+<text x="1071" y="854" class="label" text-anchor="start">Unauthorized</text>
+<text x="1071" y="875" class="small" text-anchor="start">No JupyterHub workspace</text>
+<text x="1071" y="894" class="small" text-anchor="start">protected queries denied</text>
+<text x="36" y="966" class="small" text-anchor="start">Actual chart: group membership controls admission and governed data access; sample notebooks and workspace size are shared defaults, not role-specific provisioning.</text>
+<text x="36" y="989" class="small" text-anchor="start">Identity isolation: local UUID-based storage, no shared static SQL token; JupyterHub admin_access is disabled.</text>
+<text x="36" y="1012" class="small" text-anchor="start">Configured behavior — full browser spawning, authorization, masking and persistence require fresh-cluster functional validation.</text>
+</svg>

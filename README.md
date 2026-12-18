@@ -289,16 +289,40 @@ export SSO_URL="https://sso.${DOMAIN}"
 python3 scripts/provision-datamesh-users.py
 ```
 
-| User | Expected direct group | Test |
-|---|---|---|
-| mesh-admin | `/datamesh-admin` | Authorized administrative queries |
-| mortgage-user | `/mortgage` | Mortgage data access; unrelated domain denied |
-| fraud-na-user | `/fraud/NA` | NA rows only, sensitive fields masked |
-| fraud-eu-user | `/fraud/EU` | EU rows only, sensitive fields masked |
-| fraud-apac-user | `/fraud/APAC` | APAC rows only, sensitive fields masked |
-| unauthorized-user | None | Protected queries denied |
+| User | Expected direct group | JupyterHub outcome | Expected Trino policy test |
+|---|---|---|---|
+| mesh-admin | `/datamesh-admin` | Admit; Hub admin; personal workspace | Authorized administrative queries |
+| mortgage-user | `/mortgage` | Admit; personal workspace | Mortgage data access; unrelated domain denied |
+| fraud-na-user | `/fraud/NA` | Admit; personal workspace | NA rows only, sensitive fields masked |
+| fraud-eu-user | `/fraud/EU` | Admit; personal workspace | EU rows only, sensitive fields masked |
+| fraud-apac-user | `/fraud/APAC` | Admit; personal workspace | APAC rows only, sensitive fields masked |
+| unauthorized-user | None | Deny admission; no new notebook pod/PVC | Protected queries denied |
 
 Use separate browser sessions. Verify direct memberships and effective inherited roles; unexpected parent `/fraud` memberships must be reviewed. Do not assume user creation alone proves authorization. Test identities and passwords are not production credentials.
+
+### Use case: create a personal Jupyter notebook workspace from user-group membership
+
+![JupyterHub group-based notebook access and governed Trino queries](images/datamesh-jupyter-role-usecase.svg)
+
+The current pattern uses Keycloak **group membership** (not a separate notebook-image-per-role mapping) to control JupyterHub admission and Trino data access. Each allowed user receives an isolated, persistent workspace associated with their Keycloak subject UUID, regardless of their human-readable username or domain group. The configuration describes the intended behavior; fresh-cluster functional validation remains required.
+
+1. **Authenticate.** The user opens JupyterHub and signs in through Keycloak (`data-product-hub` realm). The GenericOAuthenticator uses the `sub` claim as the Hub username and reads groups from `oauth_user.groups`. The allowed groups are `/datamesh-admin`, `/mortgage`, `/fraud/NA`, `/fraud/EU` and `/fraud/APAC`. A user without an allowed group is denied admission. The administrator group grants a Hub administrator role; it does not grant automatic access to another user's notebook server (`admin_access = False`).
+2. **Spawn.** The user starts their server. JupyterHub refreshes authentication before spawn, and KubeSpawner starts a single-user JupyterLab pod with the configured common notebook image. The pod uses the `datamesh-component=jupyter-singleuser` label.
+3. **Provision persistent storage.** KubeSpawner ensures the PVC named `jupyterhub-workspace-{username}`, where `username` is the Keycloak UUID. The default capacity is 10Gi (overridable through Helm values); the cluster storage class provides storage, mounted at `/workspace`. The PVC is retained on normal server stop/start.
+4. **Initialize and create notebooks.** The `seed-workspace` init container copies packaged sample notebooks into `/workspace` once, using a marker file and preserving existing filenames. For example, `query_loans.ipynb` and `credit_card_fraud_detection.ipynb` are packaged demonstrations. Users can create new notebooks and edit their own copies in JupyterLab. All admitted roles currently receive the same sample set; the role does not select a different image, notebook template or resource profile.
+5. **Query with the user's identity.** The notebook calls `datamesh.connect()`, which requests a short-lived Keycloak access token from the Hub token broker using the running server's Hub API token. The broker validates the subject, expiry and Trino audience. The notebook sends SQL directly to Trino over HTTPS using that returned JWT, not a shared service credential.
+6. **Enforce domain and regional authorization.** Trino verifies identity, resolves group memberships synchronized from Keycloak, and consults OPA policies distributed by OPAL. The intended policy determines allowed operations, regional row filters and sensitive-column masks. Notebook file visibility is not a security boundary: for example, a fraud analyst can see the mortgage notebook sample but must not be able to access mortgage data unless independently authorized.
+
+**Implementation references:** `charts/all/datamesh/charts/jupyter/templates/hub-config.yaml` (OIDC, groups, KubeSpawner and token broker), `images/jupyter-singleuser/seed-workspace.py` (one-time sample initialization), `images/jupyter-singleuser/datamesh.py` (per-user connector), and `scripts/provision-datamesh-users.py` (demonstration identities).
+
+**Demonstrate the workflow:** Use separate browser sessions for each role; start an authorized user's notebook server and verify the running pod and personal PVC:
+
+```bash
+oc -n datamesh get pods -l datamesh-component=jupyter-singleuser
+oc -n datamesh get pvc | grep jupyterhub-workspace
+```
+
+Create or edit a notebook in `/workspace`, stop the server, sign in again and verify the file persists. Try an unauthorized identity and verify that no new notebook workload or PVC is created. Test region-matched data access, denied cross-domain operations, token renewal and masking using the smoke tests below. These tests require the reviewed OPA policies and representative synthetic fixtures; group admission by itself does not establish correct query authorization.
 
 ### Notebook and Trino smoke test
 
