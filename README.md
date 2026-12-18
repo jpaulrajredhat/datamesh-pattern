@@ -304,6 +304,12 @@ Use separate browser sessions. Verify direct memberships and effective inherited
 
 ![JupyterHub group-based notebook access and governed Trino queries](images/datamesh-jupyter-role-usecase.svg)
 
+**Multi-user workspace topology**
+
+![Multi-user JupyterHub workspace topology with proxy, dynamic pods, persistent volumes and governed Trino access](images/multiuser.svg)
+
+This diagram illustrates a shared JupyterHub route and proxy with on-demand personal notebook pods and persistent workspaces. Its `fraud-us-user` label represents the North America fraud use case (`fraud-na-user`, `/fraud/NA` in this pattern); pod status labels are illustrative.
+
 The current pattern uses Keycloak **group membership** (not a separate notebook-image-per-role mapping) to control JupyterHub admission and Trino data access. Each allowed user receives an isolated, persistent workspace associated with their Keycloak subject UUID, regardless of their human-readable username or domain group. The configuration describes the intended behavior; fresh-cluster functional validation remains required.
 
 1. **Authenticate.** The user opens JupyterHub and signs in through Keycloak (`data-product-hub` realm). The GenericOAuthenticator uses the `sub` claim as the Hub username and reads groups from `oauth_user.groups`. The allowed groups are `/datamesh-admin`, `/mortgage`, `/fraud/NA`, `/fraud/EU` and `/fraud/APAC`. A user without an allowed group is denied admission. The administrator group grants a Hub administrator role; it does not grant automatic access to another user's notebook server (`admin_access = False`).
