@@ -1,0 +1,114 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="945" viewBox="0 0 1440 945" role="img" aria-labelledby="title desc">
+<title id="title">Proposed ACM-enabled multiregion Data Mesh architecture</title>
+<desc id="desc">A management hub uses Validated Patterns, ACM and GitOps to deploy the same Data Mesh stack to North America, Europe and Asia Pacific clusters. Each region maintains its own identity, secrets, policies, catalogs, object storage, analytics and persistent data. The arrows show management and configuration, not movement of data between regions.</desc>
+<defs><marker id="arrow" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto"><path d="M0 0 L9 4.5 L0 9Z" fill="#294c69"/></marker></defs>
+<style>
+text{font-family:"DejaVu Sans",Arial,sans-serif}
+.title{font-size:31px;font-weight:700;fill:#152a3a}
+.subtitle{font-size:15px;fill:#526777}
+.section{font-size:15px;font-weight:700;letter-spacing:.65px;fill:#29485a}
+.heading{font-size:17px;font-weight:700;fill:#183748}
+.detail{font-size:13.5px;fill:#405c70}
+.small{font-size:12px;fill:#486276}
+.region{font-size:21px;font-weight:700;fill:#183748}
+.light{font-size:14px;font-weight:700;fill:white}
+</style>
+<rect x="0" y="0" width="1440" height="945" rx="0" fill="#f5f8fa"/>
+<text x="36" y="43" class="title" text-anchor="start">Multiregion Data Mesh on Red Hat OpenShift</text>
+<text x="36" y="69" class="subtitle" text-anchor="start">Proposed R13 extension • one regional cluster group, one shared application chart</text>
+<rect x="36" y="87" width="1368" height="81" rx="8" fill="#ffffff" stroke="#b6c9d6" stroke-width="1.3"/>
+<text x="54" y="113" class="heading" text-anchor="start">Shared Git repositories</text>
+<text x="54" y="135" class="detail" text-anchor="start">Data Mesh pattern: reusable Helm charts, cluster-group values and deployment configuration</text>
+<text x="54" y="153" class="detail" text-anchor="start">Governance: reviewed OPAL / OPA policies</text>
+<path d="M720 168V191" fill="none" stroke="#294c69" stroke-width="2" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<rect x="36" y="192" width="1368" height="150" rx="8" fill="#eaf0f4" stroke="#a2b8c8" stroke-width="1.3"/>
+<rect x="36" y="192" width="1368" height="34" rx="8" fill="#213b4c"/>
+<text x="54" y="214" class="light" text-anchor="start">OPENSHIFT MANAGEMENT HUB</text>
+<rect x="54" y="240" width="418" height="84" rx="8" fill="#ffffff" stroke="#b6c9d6" stroke-width="1.3"/>
+<text x="68" y="264" class="heading" text-anchor="start">Validated Patterns Operator</text>
+<text x="68" y="287" class="detail" text-anchor="start">Pattern / cluster-group reconciliation</text>
+<text x="68" y="307" class="detail" text-anchor="start">Shared regional application definitions</text>
+<rect x="511" y="240" width="418" height="84" rx="8" fill="#ffffff" stroke="#b6c9d6" stroke-width="1.3"/>
+<text x="525" y="264" class="heading" text-anchor="start">Red Hat ACM</text>
+<text x="525" y="287" class="detail" text-anchor="start">ManagedCluster import and placement</text>
+<text x="525" y="307" class="detail" text-anchor="start">Match clusterGroup=datamesh-region</text>
+<rect x="968" y="240" width="418" height="84" rx="8" fill="#ffffff" stroke="#b6c9d6" stroke-width="1.3"/>
+<text x="982" y="264" class="heading" text-anchor="start">OpenShift GitOps</text>
+<text x="982" y="287" class="detail" text-anchor="start">GitOps coordination and status</text>
+<text x="982" y="307" class="detail" text-anchor="start">Spoke-local GitOps reconciliation</text>
+<path d="M720 342V378H252V411" fill="none" stroke="#294c69" stroke-width="2" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<path d="M720 378V411" fill="none" stroke="#294c69" stroke-width="2" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<path d="M720 378H1188V411" fill="none" stroke="#294c69" stroke-width="2" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<rect x="526" y="352" width="388" height="23" rx="3" fill="#f5f8fa"/>
+<text x="720" y="368" class="small" text-anchor="middle">ACM placement + shared GitOps configuration</text>
+<rect x="36" y="412" width="432" height="414" rx="8" fill="#ffffff" stroke="#b7c8d4" stroke-width="1.3"/>
+<rect x="36" y="412" width="432" height="80" rx="8" fill="#e6f4ef" stroke="#197565" stroke-width="1.3"/>
+<text x="51" y="438" class="region" text-anchor="start">North America</text>
+<text x="51" y="459" class="detail" text-anchor="start">Managed OpenShift cluster • openshift-na</text>
+<text x="51" y="478" class="small" text-anchor="start">clusterGroup=datamesh-region · datamesh-region=na</text>
+<rect x="48" y="505" width="408" height="48" rx="5" fill="#e6f4ef"/>
+<text x="59" y="524" class="section" text-anchor="start">IDENTITY &amp; SECRETS</text>
+<text x="59" y="541" class="small" text-anchor="start">Keycloak + PostgreSQL • OpenBao • ESO</text>
+<rect x="48" y="562" width="408" height="48" rx="5" fill="#e6f4ef"/>
+<text x="59" y="581" class="section" text-anchor="start">GOVERNANCE &amp; QUERY</text>
+<text x="59" y="598" class="small" text-anchor="start">OPAL / OPA • Trino + group sync</text>
+<rect x="48" y="619" width="408" height="48" rx="5" fill="#e6f4ef"/>
+<text x="59" y="638" class="section" text-anchor="start">REGIONAL LAKEHOUSE</text>
+<text x="59" y="655" class="small" text-anchor="start">Iceberg REST + catalog DB • MinIO • PostgreSQL</text>
+<rect x="48" y="676" width="408" height="48" rx="5" fill="#e6f4ef"/>
+<text x="59" y="695" class="section" text-anchor="start">DATA ENGINEERING &amp; LINEAGE</text>
+<text x="59" y="712" class="small" text-anchor="start">Airflow • dbt • Marquez</text>
+<rect x="48" y="733" width="408" height="48" rx="5" fill="#e6f4ef"/>
+<text x="59" y="752" class="section" text-anchor="start">ANALYTICS &amp; ML</text>
+<text x="59" y="769" class="small" text-anchor="start">JupyterHub • Superset • MLflow</text>
+<rect x="48" y="793" width="408" height="21" rx="4" fill="#e8eef2"/>
+<text x="252" y="807" class="small" text-anchor="middle">Region-local CSI volumes, data and credentials</text>
+<rect x="504" y="412" width="432" height="414" rx="8" fill="#ffffff" stroke="#b7c8d4" stroke-width="1.3"/>
+<rect x="504" y="412" width="432" height="80" rx="8" fill="#e8f1f8" stroke="#28648e" stroke-width="1.3"/>
+<text x="519" y="438" class="region" text-anchor="start">Europe</text>
+<text x="519" y="459" class="detail" text-anchor="start">Managed OpenShift cluster • openshift-eu</text>
+<text x="519" y="478" class="small" text-anchor="start">clusterGroup=datamesh-region · datamesh-region=eu</text>
+<rect x="516" y="505" width="408" height="48" rx="5" fill="#e8f1f8"/>
+<text x="527" y="524" class="section" text-anchor="start">IDENTITY &amp; SECRETS</text>
+<text x="527" y="541" class="small" text-anchor="start">Keycloak + PostgreSQL • OpenBao • ESO</text>
+<rect x="516" y="562" width="408" height="48" rx="5" fill="#e8f1f8"/>
+<text x="527" y="581" class="section" text-anchor="start">GOVERNANCE &amp; QUERY</text>
+<text x="527" y="598" class="small" text-anchor="start">OPAL / OPA • Trino + group sync</text>
+<rect x="516" y="619" width="408" height="48" rx="5" fill="#e8f1f8"/>
+<text x="527" y="638" class="section" text-anchor="start">REGIONAL LAKEHOUSE</text>
+<text x="527" y="655" class="small" text-anchor="start">Iceberg REST + catalog DB • MinIO • PostgreSQL</text>
+<rect x="516" y="676" width="408" height="48" rx="5" fill="#e8f1f8"/>
+<text x="527" y="695" class="section" text-anchor="start">DATA ENGINEERING &amp; LINEAGE</text>
+<text x="527" y="712" class="small" text-anchor="start">Airflow • dbt • Marquez</text>
+<rect x="516" y="733" width="408" height="48" rx="5" fill="#e8f1f8"/>
+<text x="527" y="752" class="section" text-anchor="start">ANALYTICS &amp; ML</text>
+<text x="527" y="769" class="small" text-anchor="start">JupyterHub • Superset • MLflow</text>
+<rect x="516" y="793" width="408" height="21" rx="4" fill="#e8eef2"/>
+<text x="720" y="807" class="small" text-anchor="middle">Region-local CSI volumes, data and credentials</text>
+<rect x="972" y="412" width="432" height="414" rx="8" fill="#ffffff" stroke="#b7c8d4" stroke-width="1.3"/>
+<rect x="972" y="412" width="432" height="80" rx="8" fill="#f0eaf8" stroke="#6c4d9e" stroke-width="1.3"/>
+<text x="987" y="438" class="region" text-anchor="start">Asia Pacific</text>
+<text x="987" y="459" class="detail" text-anchor="start">Managed OpenShift cluster • openshift-apac</text>
+<text x="987" y="478" class="small" text-anchor="start">clusterGroup=datamesh-region · datamesh-region=apac</text>
+<rect x="984" y="505" width="408" height="48" rx="5" fill="#f0eaf8"/>
+<text x="995" y="524" class="section" text-anchor="start">IDENTITY &amp; SECRETS</text>
+<text x="995" y="541" class="small" text-anchor="start">Keycloak + PostgreSQL • OpenBao • ESO</text>
+<rect x="984" y="562" width="408" height="48" rx="5" fill="#f0eaf8"/>
+<text x="995" y="581" class="section" text-anchor="start">GOVERNANCE &amp; QUERY</text>
+<text x="995" y="598" class="small" text-anchor="start">OPAL / OPA • Trino + group sync</text>
+<rect x="984" y="619" width="408" height="48" rx="5" fill="#f0eaf8"/>
+<text x="995" y="638" class="section" text-anchor="start">REGIONAL LAKEHOUSE</text>
+<text x="995" y="655" class="small" text-anchor="start">Iceberg REST + catalog DB • MinIO • PostgreSQL</text>
+<rect x="984" y="676" width="408" height="48" rx="5" fill="#f0eaf8"/>
+<text x="995" y="695" class="section" text-anchor="start">DATA ENGINEERING &amp; LINEAGE</text>
+<text x="995" y="712" class="small" text-anchor="start">Airflow • dbt • Marquez</text>
+<rect x="984" y="733" width="408" height="48" rx="5" fill="#f0eaf8"/>
+<text x="995" y="752" class="section" text-anchor="start">ANALYTICS &amp; ML</text>
+<text x="995" y="769" class="small" text-anchor="start">JupyterHub • Superset • MLflow</text>
+<rect x="984" y="793" width="408" height="21" rx="4" fill="#e8eef2"/>
+<text x="1188" y="807" class="small" text-anchor="middle">Region-local CSI volumes, data and credentials</text>
+<rect x="36" y="845" width="1368" height="64" rx="7" fill="#e5eef3" stroke="#b6c9d6" stroke-width="1.3"/>
+<text x="54" y="865" class="heading" text-anchor="start">Onboard another region</text>
+<text x="54" y="885" class="detail" text-anchor="start">1. Import a cluster into ACM   •   2. Apply cluster-group and region labels   •   3. Reconcile the shared charts   •   4. Initialize local secrets and validate</text>
+<text x="36" y="931" class="small" text-anchor="start">Proposed topology — arrows represent management/configuration; cross-region data replication and identity federation are not implied.</text>
+</svg>

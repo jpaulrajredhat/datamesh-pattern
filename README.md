@@ -16,6 +16,8 @@ These are demonstration workflows. Source datasets, DAGs and model artifacts mus
 
 ## 2. Architecture
 
+### Standalone deployment (current R12 reference)
+
 ![Data Mesh architecture on Red Hat OpenShift](images/datamesh-architecture.svg)
 
 The default standalone variant runs on OpenShift. Validated Patterns and Argo CD manage the infrastructure, Keycloak provides application identity, and Trino is the governed SQL entry point. Iceberg REST Catalog stores catalog state in PostgreSQL; MinIO stores the actual Iceberg data and metadata files.
@@ -52,6 +54,67 @@ The diagram shows the enabled standalone configuration, not a guarantee of runti
 
 The Iceberg image is `quay.io/jpaulraj_se_jboss/iceberg-rest-catalog-postgres:1.2` (multi-architecture). Hive Metastore is intentionally removed from the deployment. The pattern does not migrate existing Hive tables.
 
+### Multiregion deployment with ACM (proposed R13)
+
+![Proposed multiregion Data Mesh architecture using ACM](images/datamesh-multiregion-architecture.svg)
+
+**Status:** Planned extension; not implemented or validated by the current standalone installer. The upstream Multicloud GitOps fork provides an ACM hub/spoke variant, but the inherited hub and example managed-cluster configuration still include legacy Vault and demonstration applications. Do not select that inherited variant as a Data Mesh deployment today.
+
+The design uses a management hub running the Validated Patterns Operator, Red Hat Advanced Cluster Management for Kubernetes (ACM) and OpenShift GitOps. ACM places the same regional cluster group on each selected managed OpenShift cluster. The shared Helm chart and policy repository are reused without duplicating application code by geography.
+
+| Responsibility | Management hub | Regional managed cluster |
+|---|---|---|
+| Cluster lifecycle | ACM import, placement, inventory and status | OpenShift infrastructure and cluster-local PVCs |
+| GitOps | Shared pattern configuration and managed-cluster placement | GitOps reconciliation of the reusable regional application stack |
+| Identity and secrets | Manage onboarding policy and operational access | Regional Keycloak, OpenBao, ESO and application credentials |
+| Policy | Reviewed governance policy repository and ACM cluster policy | OPAL / OPA, Keycloak group sync and Trino authorization |
+| Data and catalog | No regional data replication implied | Iceberg REST catalog + PostgreSQL, MinIO, domain data and persistent volumes |
+| Data engineering and consumption | Deployment and operational visibility | Airflow, dbt, Marquez, JupyterHub, Superset and MLflow |
+
+**Regional onboarding model.** Use one shared cluster-group definition, not a chart for each region. The planned hub values would use the same `managedClusterGroups` structure as the inherited Multicloud GitOps pattern:
+
+```yaml
+clusterGroup:
+  name: hub
+  managedClusterGroups:
+    regionalDataMesh:
+      name: datamesh-region
+      acmlabels:
+        - name: clusterGroup
+          value: datamesh-region
+```
+
+A proposed `variants/hub/values-datamesh-region.yaml` will declare the regional operator subscriptions, namespaces, projects and applications, reusing `charts/all/datamesh`, `charts/all/keycloak`, `charts/all/openbao` and the existing secret integration charts. Keep `main.variant: standalone` as the default until the new hub variant is implemented and tested. ACM is optional for the standalone deployment and required for this proposed ACM-managed topology.
+
+| Example managed cluster | clusterGroup | datamesh-region |
+|---|---|---|
+| openshift-na | datamesh-region | na |
+| openshift-eu | datamesh-region | eu |
+| openshift-apac | datamesh-region | apac |
+
+After R13 implementation, import an available OpenShift cluster into ACM using the documented import workflow, wait until it is accepted and available, and apply the labels on the management hub. For example, to onboard Europe:
+
+```bash
+# Illustrative R13 onboarding, not a command to run against the current standalone pattern.
+oc --context "$HUB_CONTEXT" label managedcluster openshift-eu \
+  clusterGroup=datamesh-region \
+  datamesh-region=eu --overwrite
+```
+
+The intent is for ACM placement and GitOps to reconcile the same chart on new matching clusters, using cluster-local ingress domains and environment-specific settings. No application-template edits or region-specific chart forks should be required for additional regions. Each newly imported cluster still needs suitable storage, registry access, trusted TLS, secure local credential initialization and functional validation.
+
+Region labels are placement metadata, not a data residency enforcement mechanism. The implementation must explicitly configure regional datasets, identity and policy, isolate persistence, and test permitted and denied access. Shared identity federation, cross-region data replication, disaster recovery and federated Trino queries are separate integration projects, not implied by ACM placement.
+
+**Demonstration and acceptance plan (R13):**
+
+1. Adapt the ACM hub variant, remove inherited Vault/demo applications from that variant, update pattern metadata, and keep standalone behavior intact.
+2. Add a single reusable regional cluster group and a safe per-cluster initialization workflow; avoid creating a second standalone Pattern on ACM-managed spokes.
+3. Import the first region and verify ACM availability, GitOps sync, local credentials, SSO, Iceberg write/read and policy enforcement.
+4. Import a second region using only onboarding metadata and cluster-specific operational settings; verify the same regional application definitions reconcile without modifying shared charts.
+5. Verify independent regional storage/catalogs, regional data access restrictions, credential separation and consistent policy revisions. Add further regions using the same onboarding process.
+
+See [Multicloud GitOps managed cluster sites](https://validatedpatterns.io/patterns/multicloud-gitops/mcg-managed-cluster/) and [ClusterGroup in values files](https://validatedpatterns.io/learn/clustergroup-in-values-files/) for the upstream placement model.
+
 ## 3. Prerequisites
 
 - Fresh OpenShift cluster with cluster-admin access, working ingress, DNS, trusted TLS and a supported operator catalog.
@@ -68,6 +131,7 @@ Suggested test sizing: 32 vCPU, 128 GiB RAM and 300–500 GiB node root disk for
 |---|---|
 | `values-global.yaml` | Pattern-wide settings |
 | `variants/standalone/values-standalone.yaml` | Namespaces, operator subscriptions and GitOps applications |
+| `variants/hub/` | Inherited ACM hub and example spoke definitions; proposed R13 adaptation, not the current Data Mesh installation target |
 | `charts/all/datamesh/values.yaml` | Effective application defaults |
 | `charts/all/keycloak/` | Keycloak CR, PostgreSQL, service CA TLS and route |
 | `charts/all/keycloak-credentials/` | Keycloak ExternalSecrets |
