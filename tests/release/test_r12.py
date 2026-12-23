@@ -10,7 +10,7 @@ import urllib.error
 from unittest.mock import patch
 
 ROOT=pathlib.Path(__file__).resolve().parents[2]
-sys.path.insert(0,str(ROOT/'scripts'))
+sys.path.insert(0,str(ROOT/'scripts'/'lib'))
 from keycloak_admin import AdminSession
 
 class Response(io.BytesIO):
@@ -84,11 +84,11 @@ class SourceTests(unittest.TestCase):
         self.assertIn('iceberg-rest-catalog-postgres\n    tag: "1.2"', values)
 
     def test_shell_syntax(self):
-        for path in (ROOT/'scripts').glob('*.sh'):
+        for path in (ROOT/'scripts').rglob('*.sh'):
             subprocess.run(['bash','-n',str(path)],check=True)
 
     def test_python_syntax(self):
-        for path in (ROOT/'scripts').glob('*.py'):
+        for path in (ROOT/'scripts').rglob('*.py'):
             compile(path.read_text(),str(path),'exec')
 
 if __name__=='__main__':

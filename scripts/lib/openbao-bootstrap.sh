@@ -2,7 +2,7 @@
 # Run from a trusted administrator workstation; no credentials enter Git or Kubernetes Secrets.
 set -euo pipefail
 umask 077
-ns=${OPENBAO_NAMESPACE:-openbao}
+ns=openbao
 file=${1:?Usage: openbao-bootstrap.sh /secure/path/recovery.json}
 command -v jq >/dev/null
 command -v oc >/dev/null

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 set +x
-ns=${OPENBAO_NAMESPACE:-openbao}
+ns=openbao
 file=${1:?Usage: openbao-configure.sh /secure/path/recovery.json}
 jq -e '.root_token | strings | length > 0' "$file" >/dev/null
 oc -n "$ns" wait --for=condition=Ready pod/openbao-0 --timeout=120s

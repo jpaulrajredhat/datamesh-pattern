@@ -3,6 +3,15 @@
 set -uo pipefail
 set +x
 cd "$(dirname "$0")/.."
+case "${1:-}" in
+  --help|-h) echo 'Usage: validate-pattern.sh [--preflight | --core KEYCLOAK_USER_UUID]'; exit 0 ;;
+  --preflight) [[ $# == 1 ]] || exit 1
+    exec bash scripts/lib/preflight.sh ;;
+  --core) [[ $# == 2 ]] || { echo 'Supply mesh-admin Keycloak UUID' >&2; exit 1; }
+    exec bash scripts/lib/verify-datamesh-core.sh "$2" ;;
+  '') [[ $# == 0 ]] || exit 1 ;;
+  *) echo 'Unknown validation option' >&2; exit 1 ;;
+esac
 failures=0
 check() {
   local name=$1
@@ -87,7 +96,7 @@ check 'cluster and node conditions' cluster_health
 check 'OpenBao initialized and unsealed' bash -o pipefail -c 'oc -n openbao exec openbao-0 -- bao status -format=json | jq -e ".initialized==true and .sealed==false" >/dev/null'
 check 'Data Mesh ExternalSecrets' secrets_ready datamesh openbao-smoke-test datamesh-postgres datamesh-iceberg-db minio-credentials datamesh-trino datamesh-airflow datamesh-airflow-oauth datamesh-jupyterhub datamesh-marquez-db datamesh-marquez-oauth datamesh-mlflow datamesh-mlflow-oauth datamesh-superset datamesh-superset-oauth datamesh-trino-oauth2 trino-group-sync
 check 'Keycloak ExternalSecrets' secrets_ready keycloak openbao-smoke-test datamesh-client-credentials keycloak-pgsql-user
-check 'matching OAuth2 credentials' bash scripts/verify-datamesh-security-secrets.sh
+check 'matching OAuth2 credentials' bash scripts/lib/verify-datamesh-security-secrets.sh
 check 'Keycloak PostgreSQL rollout' rollouts keycloak keycloak-pgsql
 check 'Keycloak CR ready' oc -n keycloak wait --for=condition=Ready keycloak/keycloak --timeout=600s
 check 'Data Mesh deployment rollouts' rollouts datamesh airflow airflow-postgres datamesh-iceberg-rest datamesh-iceberg-rest-db datamesh-jupyterhub datamesh-jupyterhub-proxy dbt-rest-api marquez marquez-auth-proxy marquez-web minio mlflow mlflow-auth-proxy mlflow-postgres opal-client opal-server postgres postgres-marquez superset superset-db trino trino-worker

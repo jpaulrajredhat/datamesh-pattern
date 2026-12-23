@@ -16,7 +16,7 @@ These are demonstration workflows. Source datasets, DAGs and model artifacts mus
 
 ## 2. Architecture
 
-### Standalone deployment (current R12 reference)
+### Standalone deployment (current reference)
 
 ![Data Mesh architecture on Red Hat OpenShift](images/datamesh-architecture.svg)
 
@@ -58,7 +58,7 @@ The Iceberg image is `quay.io/jpaulraj_se_jboss/iceberg-rest-catalog-postgres:1.
 
 ![Proposed multiregion Data Mesh architecture using ACM](images/datamesh-multiregion-architecture.svg)
 
-**Status:** Planned extension; not implemented or validated by the current standalone installer. The upstream Multicloud GitOps fork provides an ACM hub/spoke variant, but the inherited hub and example managed-cluster configuration still include legacy Vault and demonstration applications. Do not select that inherited variant as a Data Mesh deployment today.
+**Status:** Planned extension; not implemented or validated by the current standalone workflow. The upstream Multicloud GitOps fork provides an ACM hub/spoke variant, but the inherited hub and example managed-cluster configuration still include legacy Vault and demonstration applications. Do not select that inherited variant as a Data Mesh deployment today.
 
 The design uses a management hub running the Validated Patterns Operator, Red Hat Advanced Cluster Management for Kubernetes (ACM) and OpenShift GitOps. ACM places the same regional cluster group on each selected managed OpenShift cluster. The shared Helm chart and policy repository are reused without duplicating application code by geography.
 
@@ -136,7 +136,7 @@ Suggested test sizing: 32 vCPU, 128 GiB RAM and 300–500 GiB node root disk for
 | `charts/all/keycloak/` | Keycloak CR, PostgreSQL, service CA TLS and route |
 | `charts/all/keycloak-credentials/` | Keycloak ExternalSecrets |
 | `charts/all/openbao/`, `charts/all/openbao-config/` | Secret backend and Kubernetes integration |
-| `scripts/` | Deployment, credential provisioning and validation |
+| `scripts/` | OpenBao bootstrap, application configuration and validation |
 
 The RHBK operator subscription is already declared under `clusterGroup.subscriptions.rhbk` in the standalone values (`rhbk-operator`, namespace `keycloak`, channel `stable-v26.4`). ESO uses `stable-v1`. Do not install duplicate operators manually.
 
@@ -146,23 +146,13 @@ OPAL policy repository is `https://github.com/jpaulrajredhat/opa-policies.git`, 
 
 ## 5. Fresh cluster installation
 
-### Recommended: interactive installer
+The framework is the only deployment engine. `pattern.sh` and the Patterns Operator create the Argo CD applications, subscriptions, namespaces and Helm-managed resources. The three local scripts initialize credentials and validate the already-deployed infrastructure; they never submit or install a Pattern.
 
-After committing and pushing all patches, use a new cluster with adequate node storage:
+Use `operator-deploy` rather than `make install` for this custom OpenBao backend: the former skips the framework's secret-loading phase. OpenBao initialization and unseal must occur using the dedicated workflow below. The official [framework installation targets](https://validatedpatterns.io/patterns/aap-starter-kit/installation-details/) distinguish those two operations.
 
-```bash
-mkdir -p "$HOME/.datamesh-recovery"
-chmod 700 "$HOME/.datamesh-recovery"
-TARGET_ORIGIN=gitops bash scripts/install-datamesh.sh --install \
-  "$HOME/.datamesh-recovery/new-cluster.json" --demo-users
-```
+### Step 1 — Select target and verify the published branch
 
-Use a unique recovery filename per cluster. Keep the private adjacent `.cluster-id` binding with the recovery file. The installer refuses to reuse it for another cluster or adopt pre-existing application namespaces. The installer confirms the target domain, submits GitOps bootstrap, waits for CRDs, initializes OpenBao if necessary, prompts for manual unseal, provisions Keycloak and application credentials, and runs infrastructure validation. Keycloak admin credentials and demo-user passwords remain interactive. Before resuming, make sure the Pattern was actually submitted; if bootstrap failed before creating any application namespaces, rerun --install. Supply `--ca-file /absolute/path/ca.pem` for a trusted custom CA on installer HTTPS calls. For private ingress CAs, also configure trust in the application images/clients; this flag does not distribute CA material to pods. If bootstrap was submitted and subsequent stages fail, resolve the error and rerun with `--resume` and the same recovery file. Never reuse recovery material across clusters. No automatic pruning or Hive data migration is performed. The staged instructions below remain available for troubleshooting.
-
-
-The current reference includes the Keycloak operator subscription, Iceberg REST 1.2, automated warehouse initialization and orchestration. No separate historical patches are required once the complete source is present. The test cluster is not the installation target. Use the interactive installer or the staged steps below, not both concurrently.
-
-### Step 1 — Select target and preflight
+Use a fresh, dedicated application environment on a supported OpenShift cluster. On a reused cluster, complete the approved uninstall and check retained PVs first (see below). Do not deploy on top of the old Hive catalog or a manually configured Keycloak instance.
 
 From the repository root:
 
@@ -171,87 +161,74 @@ oc whoami --show-server
 oc get nodes
 oc get clusteroperators
 oc get storageclass
-export DOMAIN=$(oc get ingress.config.openshift.io cluster -o jsonpath='{.spec.domain}')
-printf 'Target domain: %s\n' "$DOMAIN"
 git status --short
 git branch --show-current
-bash scripts/deploy-datamesh.sh
-helm lint charts/all/keycloak --set-string global.localClusterDomain="$DOMAIN"
-helm template keycloak charts/all/keycloak -n keycloak \
-  --set-string global.localClusterDomain="$DOMAIN"
+git remote -v
+
+export TARGET_ORIGIN=gitops
+bash scripts/validate-pattern.sh --preflight
+./pattern.sh make validate-prereq
+./pattern.sh make validate-schema
+./pattern.sh make validate-cluster
 ```
 
-Confirm adequate node disk space with the infrastructure administrator. Review rendered resources, especially routes, PVCs, image access and Keycloak CR fields. The existing preflight does not enforce a minimum node disk size.
+Use the HTTPS remote pointing to your published repository; `TARGET_ORIGIN` is a **Git remote name**, not the branch. Commit and push all changes to the selected branch before preflight. The read-only preflight checks the current cluster, fresh namespaces, default storage class, node pressure, published Git revision and local Helm rendering. It does not enforce minimum node disk capacity; confirm that separately.
 
-### Step 2 — Bootstrap the pattern
-
-Commit and push the intended branch first. Use an HTTPS Git remote that the pattern can resolve (example remote name `gitops`).
+### Step 2 — Deploy through the Validated Patterns framework
 
 ```bash
-TARGET_ORIGIN=gitops bash scripts/deploy-datamesh.sh --bootstrap
+TARGET_ORIGIN=gitops ./pattern.sh make operator-deploy
 ```
 
-The script runs prerequisite, schema and cluster validation, then `operator-deploy`. Wait for reconciliation:
+Monitor the Pattern and bootstrap resources:
 
 ```bash
+oc get pattern -A
 oc get applications.argoproj.io -A
 oc get subscriptions,csv -n keycloak
 oc get subscriptions,csv -n external-secrets-operator
-oc get crd keycloaks.k8s.keycloak.org
 oc get pods -n openbao
 ```
 
-Require successful operator installation and CRDs. Some workloads may wait for secrets at this stage. Do not force-delete resources to resolve expected startup dependencies.
+Wait for the standalone `datamesh` Pattern to appear. OpenBao may initially be sealed; the application pods may wait for secrets. These startup dependencies are expected. Do not wait for every application to become healthy before initialization.
 
-### Step 3 — Initialize and unseal OpenBao
+### Step 3 — Initialize, unseal and configure OpenBao
 
 ```bash
 umask 077
 mkdir -p "$HOME/.datamesh-recovery"
 chmod 700 "$HOME/.datamesh-recovery"
-export RECOVERY_FILE="$HOME/.datamesh-recovery/openbao-${DOMAIN}.json"
-bash scripts/openbao-bootstrap.sh "$RECOVERY_FILE"
+export RECOVERY_FILE="$HOME/.datamesh-recovery/datamesh-$(date +%Y%m%d-%H%M%S).json"
+
+bash scripts/bootstrap-openbao.sh "$RECOVERY_FILE"
 ```
 
-Exit code 2 means manual unseal is required. Back up recovery material securely, outside Git. Use two distinct shares interactively (run the following twice):
+Confirm the displayed cluster domain. For a new OpenBao instance the script creates a private recovery JSON and adjacent `.cluster-id` file, then prompts you to enter two distinct unseal shares interactively. Keep recovery material backed up securely outside Git; do not paste keys into a shell command, commit them, or send them in chat. It configures the KV v2 backend, scoped Kubernetes authentication roles and ESO read policies.
+
+For a retry, reuse the original path and matching cluster-binding file. Never generate a replacement recovery file for an initialized instance. The script refuses unbound or foreign-cluster recovery material, unsafe local permissions and reinitialization with an existing recovery file. Preserve an incomplete initialization response and investigate rather than deleting it. After a restart, rerun the same bootstrap command to unseal again. Auto-unseal and HA are not implemented.
+
+### Step 4 — Configure Keycloak and applications
 
 ```bash
-oc -n openbao exec -it openbao-0 -- bao operator unseal
+python3 scripts/configure-datamesh.py "$RECOVERY_FILE" --demo-users
 ```
 
-```bash
-oc -n openbao exec openbao-0 -- bao status
-```
+Omit `--demo-users` outside a disposable validation environment. Supply `--ca-file /absolute/path/ca.pem` for a trusted ingress CA where needed; this does not distribute CA trust into application containers. The command pins the selected OpenShift context, verifies the private recovery file and OpenBao state, waits for CRDs and Keycloak resources, seeds the missing PostgreSQL credential, and waits for Keycloak to become available. Then it provisions application credentials, verifies ESO synchronization against OpenBao values, creates/verifies the realm and group synchronization client, configures the MLflow MinIO bucket policy, and provisions five SSO clients. Enter the operator-generated Keycloak master administrator credentials when prompted. Obtain them privately from the actual `keycloak-initial-admin` Secret and change temporary credentials according to your organizational policy. Demo passwords are prompted interactively.
 
-Require initialized=true and sealed=false. Never reinitialize an existing OpenBao instance or overwrite its recovery file. If initialization is uncertain, stop and investigate. The current single-instance Shamir configuration requires manual unseal after restart; automatic unseal and HA are future production work.
+The same command can be rerun after resolving a failure. Existing credentials and UUIDs are preserved; mismatched credentials stop the workflow instead of rotating them. On an existing realm the Trino client configuration and group paths are checked. The administrator session refreshes once on HTTP 401. Do not run concurrent initialization sessions against the same cluster. No migration of legacy Hive tables is performed.
 
-### Step 4 — Configure Keycloak infrastructure
-
-```bash
-python3 scripts/bootstrap-keycloak-infrastructure.py "$RECOVERY_FILE"
-```
-
-Enter the exact target domain when prompted. This configures OpenBao, seeds the missing Keycloak database secret, waits for ESO, PostgreSQL and the Keycloak CR. Existing mismatched credentials must be investigated rather than rotated. GitOps owns the infrastructure resources.
+Inspect Keycloak routing if configuration fails:
 
 ```bash
 oc -n keycloak get keycloak,pods,pvc,route,externalsecret
 oc -n keycloak get endpoints keycloak
+DOMAIN=$(oc get ingress.config.openshift.io cluster -o jsonpath='{.spec.domain}')
 curl -fsS "https://sso.${DOMAIN}/realms/master/.well-known/openid-configuration"
 ```
 
-Verify the service selector matches actual operator pods and that the route uses valid service CA TLS. The re-encrypt route replaces forwarded headers and the Keycloak CR accepts X-Forwarded-* headers; restrict direct access to the Keycloak service to trusted infrastructure before production use. Use an approved CA bundle where necessary; never bypass TLS verification. Obtain the operator-generated initial admin credentials privately (check the actual `keycloak-initial-admin` Secret and keys). Change temporary credentials according to organizational policy.
+Verify the service selector matches operator pods and the re-encrypt route uses valid service CA TLS. Restrict direct Keycloak service access to trusted infrastructure. Use an approved CA, not a TLS bypass.
 
-### Step 5 — Configure Data Mesh applications
-
-```bash
-python3 scripts/configure-datamesh.py "$RECOVERY_FILE"
-```
-
-For a disposable demo cluster only, use `--demo-users` to provision test users, or run the user provisioning script separately. The runner supports `--ca-file /path/to/ca.pem` for its relevant HTTPS calls. Enter the target domain and administrator credentials when prompted. Do not continue after a cancelled or failed stage.
-
-The runner configures OpenBao/ESO, application credentials, the `data-product-hub` realm and Trino group synchronization, MLflow MinIO bucket policy and five application SSO clients. On resume the Trino client configuration and group paths are verified before updating group-sync configuration; existing client secrets are not rotated. The administrator session refreshes once when a token is rejected with HTTP 401. Demo users are opt-in, and existing UUIDs/passwords are preserved. Rerun only after resolving failed stages; do not reset secrets blindly.
-
-### Step 6 — Validate infrastructure
+### Step 5 — Validate
 
 ```bash
 bash scripts/validate-pattern.sh
@@ -260,7 +237,29 @@ oc -n datamesh get deployments,pods,pvc,route
 oc -n keycloak get keycloak,pods,pvc,route
 ```
 
-Review output, not just the exit code. The validator checks the expected 22 Data Mesh deployments, all required ExternalSecrets, bound PVCs, MinIO warehouse and artifact buckets, the REST catalog configuration, Keycloak readiness, Airflow database/import checks and all eight Argo applications. It returns nonzero on any failed check. Functional workflows are reported as SKIP, not PASS. No standalone Jupyter PVC is rendered when standalone mode is disabled; notebook PVCs are created per user by JupyterHub.
+Review output, not just the exit code. The validator checks the expected 22 Data Mesh deployments, required ExternalSecrets, bound PVCs, MinIO warehouse and artifact buckets, REST catalog configuration, Keycloak readiness, Airflow database/import checks and all eight Argo applications. It returns nonzero on a failed infrastructure check. Functional workflows are reported as SKIP until exercised separately. Use `bash scripts/validate-pattern.sh --core "$MESH_ADMIN_UUID"` for the optional browser-authenticated disposable Iceberg SQL test.
+
+### Uninstall and reinstall
+
+The native framework target is:
+
+```bash
+./pattern.sh make uninstall
+```
+
+Uninstall is experimental; confirm cluster-admin access, the exact target and ownership of all application namespaces before using it. Do not use this workflow on an ACM hub managing other clusters without reviewing its detach behavior. Monitor `oc get pattern -A`, GitOps applications, application namespaces and PVCs. A PV with reclaim policy `Retain` may survive uninstall; administrators must review those volumes and data disposition separately. Do not force-delete finalizers or remove shared operators or storage infrastructure. This procedure does not erase a previously retained disk. For an intentional fresh install, use a new recovery filename and verify the previous state is not reattached.
+
+### Script organization
+
+```text
+scripts/
+  bootstrap-openbao.sh     # Initialize/unseal/configure OpenBao
+  configure-datamesh.py    # Keycloak + credentials + SSO + optional users
+  validate-pattern.sh      # Preflight, infrastructure and optional SQL test
+  lib/                     # Internal implementation; not separate install commands
+```
+
+The older deployment wrappers, one-off secret seeders and duplicate provisioning scripts are retired. The privileged integration logic remains on the administrator workstation; do not turn the OpenBao root token or Keycloak master administrator credentials into GitOps-managed Secrets or Jobs. Bucket initialization remains in the chart-managed MinIO sidecar. Regional ACM onboarding and further declarative reconciliation are separate future work.
 
 ## 6. Application access
 
@@ -285,8 +284,7 @@ MinIO uses its own credentials; do not assume Keycloak browser SSO for MinIO. In
 If not created during configuration:
 
 ```bash
-export SSO_URL="https://sso.${DOMAIN}"
-python3 scripts/provision-datamesh-users.py
+python3 scripts/configure-datamesh.py "$RECOVERY_FILE" --demo-users
 ```
 
 | User | Expected direct group | JupyterHub outcome | Expected Trino policy test |
@@ -319,7 +317,7 @@ The current pattern uses Keycloak **group membership** (not a separate notebook-
 5. **Query with the user's identity.** The notebook calls `datamesh.connect()`, which requests a short-lived Keycloak access token from the Hub token broker using the running server's Hub API token. The broker validates the subject, expiry and Trino audience. The notebook sends SQL directly to Trino over HTTPS using that returned JWT, not a shared service credential.
 6. **Enforce domain and regional authorization.** Trino verifies identity, resolves group memberships synchronized from Keycloak, and consults OPA policies distributed by OPAL. The intended policy determines allowed operations, regional row filters and sensitive-column masks. Notebook file visibility is not a security boundary: for example, a fraud analyst can see the mortgage notebook sample but must not be able to access mortgage data unless independently authorized.
 
-**Implementation references:** `charts/all/datamesh/charts/jupyter/templates/hub-config.yaml` (OIDC, groups, KubeSpawner and token broker), `images/jupyter-singleuser/seed-workspace.py` (one-time sample initialization), `images/jupyter-singleuser/datamesh.py` (per-user connector), and `scripts/provision-datamesh-users.py` (demonstration identities).
+**Implementation references:** `charts/all/datamesh/charts/jupyter/templates/hub-config.yaml` (OIDC, groups, KubeSpawner and token broker), `images/jupyter-singleuser/seed-workspace.py` (one-time sample initialization), `images/jupyter-singleuser/datamesh.py` (per-user connector), and `scripts/lib/provision-datamesh-users.py` (internal demonstration identity implementation).
 
 **Demonstrate the workflow:** Use separate browser sessions for each role; start an authorized user's notebook server and verify the running pod and personal PVC:
 
@@ -356,7 +354,7 @@ GROUP BY region ORDER BY region;
 Expect only the permitted region and zero non-null masked fields for regional users under the intended policy. Use synthetic fixtures for all three regions, including APAC, so empty results do not falsely pass. Verify unauthorized queries fail and underlying source tables cannot bypass filters. Check token renewal, user identity isolation and notebook persistence across stop/start. Run the browser-authenticated SQL smoke test from a workstation with the Trino CLI, using the actual Keycloak UUID reported by the demo-user script (not the local macOS account name):
 
 ```bash
-bash scripts/verify-datamesh-core.sh "$MESH_ADMIN_UUID"
+bash scripts/validate-pattern.sh --core "$MESH_ADMIN_UUID"
 ```
 
 The test creates a unique disposable table in `iceberg.validation`, reads back three rows totaling 600, and removes that table. It intentionally does not remove the validation schema. Use a trusted TLS certificate; do not disable certificate verification. This checks an authorized user only; region-specific negative and masking tests remain separate.
@@ -409,9 +407,9 @@ Before declaring a release complete:
 - [ ] Pass browser SSO, notebook, Trino/Iceberg, regional authorization and masking tests.
 - [ ] Pass Airflow execution, lineage, Superset and MLflow artifact tests.
 - [ ] Review internal API authorization, TLS, network isolation, backup and recovery.
-- [ ] Confirm fresh-cluster execution of the R12 orchestration and PASS/FAIL/SKIP validator.
+- [ ] Confirm fresh-cluster execution of the framework-native deployment, initialization, and PASS/FAIL/SKIP validator.
 
-The current code is a single-instance reference baseline. Production HA, automatic unseal, immutable image/policy pinning, capacity benchmarking and full disaster recovery require further engineering. The installer is interactive; fresh-cluster execution and functional validation remain pending.
+The current code is a single-instance reference baseline. Production HA, automatic unseal, immutable image/policy pinning, capacity benchmarking and full disaster recovery require further engineering. Initialization is interactive; fresh-cluster execution of the consolidated workflow and functional validation remain pending.
 
 ## 10. Source and integration tests
 

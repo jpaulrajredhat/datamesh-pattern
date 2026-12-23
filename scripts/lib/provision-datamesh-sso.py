@@ -24,7 +24,7 @@ def main():
     session = AdminSession.from_args(base, ctx, a)
     with open(a.recovery) as f:
         root_token = json.load(f)['root_token']
-    root = base + '/admin/realms/data-product-hub'
+    root = '/admin/realms/data-product-hub'
     def req(method, path, data=None):
         return session.request(method, root+path, data)
     def bao(command, path, payload=None, cas=None):

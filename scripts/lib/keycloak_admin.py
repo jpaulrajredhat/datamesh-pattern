@@ -51,6 +51,8 @@ class AdminSession:
             raise RuntimeError(f'Keycloak admin token request: HTTP {exc.code}') from None
 
     def request(self, method, path, payload=None, missing=False):
+        if not path.startswith('/') or path.startswith('//') or urllib.parse.urlsplit(path).netloc:
+            raise ValueError('Keycloak Admin API expects an origin-relative path')
         if not self.token:
             self.refresh()
         for attempt in range(2):

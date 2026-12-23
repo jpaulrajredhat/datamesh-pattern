@@ -6,10 +6,6 @@ bao() {
   jq -er '.root_token' "$recovery" | oc -n openbao exec -i openbao-0 -- sh -ec 'read -r BAO_TOKEN; export BAO_TOKEN BAO_ADDR=http://127.0.0.1:8200; bao "$@"' sh "$@"
 }
 path=secret/datamesh/mlflow
-if ! payload=$(bao kv get -format=json "$path"); then
-  payload=$(python3 -c 'import secrets,json; print(json.dumps(dict(password=secrets.token_hex(32),access_key="mlflow-"+secrets.token_hex(6),secret_key=secrets.token_hex(24))))')
-  { jq -er '.root_token' "$recovery"; printf '%s\n' "$payload"; } | oc -n openbao exec -i openbao-0 -- sh -ec 'read -r BAO_TOKEN; export BAO_TOKEN BAO_ADDR=http://127.0.0.1:8200; bao kv put -cas=0 "$1" - >/dev/null' sh "$path"
-fi
 payload=$(bao kv get -format=json "$path")
 printf '%s' "$payload" | jq -e '.data.data | [.password,.access_key,.secret_key] | all(type == "string" and length > 0)' >/dev/null
 { printf '%s\n' "$payload" | jq -r '.data.data.access_key,.data.data.secret_key'; } | oc -n datamesh exec -i deployment/minio -c configure-mc -- sh -ec '
