@@ -3,6 +3,9 @@ global:
   pattern: datamesh
   singleArgoCD: true
 
+  secretLoader:
+    disabled: true
+
   secrets:
     provider: openbao
     mode: managed
