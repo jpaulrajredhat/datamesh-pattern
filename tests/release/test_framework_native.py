@@ -77,12 +77,15 @@ class RecoveryTests(unittest.TestCase):
 
 
 class PatternTests(unittest.TestCase):
+    @patch.object(guard,'optional_json',return_value={True: True})
     @patch.object(guard,'oc_json')
-    def test_only_active_standalone_pattern(self, get):
+    def test_native_pattern_variants(self, get, optional):
         good={'metadata':{'name':'datamesh'},'spec':{'variant':'standalone'}}
         get.return_value={'items':[good]}
-        guard.require_pattern()
-        for bad in ([], [dict(good,spec={'variant':'hub'})],
+        self.assertEqual(guard.require_pattern()['mode'], 'standalone')
+        get.return_value={'items':[dict(good,spec={'variant':'hub'})]}
+        self.assertIn('acm',guard.require_pattern()['apps'])
+        for bad in ([], [dict(good,spec={'variant':'unknown'})],
                     [dict(good,metadata={'name':'datamesh','deletionTimestamp':'2026-01-01'})],
                     [good,good]):
             get.return_value={'items':bad}

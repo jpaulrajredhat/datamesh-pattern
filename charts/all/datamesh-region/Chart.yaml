@@ -1,0 +1,5 @@
+apiVersion: v2
+name: datamesh-region
+description: Regional Data Mesh app-of-apps for existing GitOps infrastructure
+type: application
+version: 0.1.0

@@ -1,0 +1,9 @@
+# Local integration intentionally selects ONLY the ACM self-managed hub.
+# Remote deployment uses the native hub/regional cluster group.
+integration:
+  repoURL: ""
+  revision: ""
+  argoNamespace: ""
+  domain: ""
+  clusterID: ""
+  clusterSet: default

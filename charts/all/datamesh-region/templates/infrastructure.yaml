@@ -1,0 +1,41 @@
+{{- $i := .Values.integration -}}
+{{- $argo := required "integration.argoNamespace is required" $i.argoNamespace -}}
+{{- range $ns := list "datamesh" "keycloak" "openbao" }}
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: {{ $ns }}
+  labels:
+    app.kubernetes.io/part-of: datamesh
+    argocd.argoproj.io/managed-by: {{ $argo | quote }}
+  annotations:
+    argocd.argoproj.io/sync-wave: "-2"
+    datamesh.io/installation-mode: acm-local
+    datamesh.io/cluster-id: {{ required "integration.clusterID is required" $i.clusterID | quote }}
+{{- end }}
+---
+apiVersion: operators.coreos.com/v1
+kind: OperatorGroup
+metadata:
+  name: datamesh-keycloak
+  namespace: keycloak
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+spec:
+  targetNamespaces:
+    - keycloak
+---
+apiVersion: operators.coreos.com/v1alpha1
+kind: Subscription
+metadata:
+  name: rhbk-operator
+  namespace: keycloak
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+spec:
+  channel: {{ .Values.rhbk.channel | quote }}
+  name: rhbk-operator
+  source: {{ .Values.rhbk.source | quote }}
+  sourceNamespace: openshift-marketplace
+  installPlanApproval: Automatic

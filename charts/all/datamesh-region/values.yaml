@@ -1,0 +1,11 @@
+integration:
+  repoURL: ""
+  revision: ""
+  argoNamespace: ""
+  domain: ""
+  clusterID: ""
+  clusterSet: default
+# RHBK is Data Mesh owned, ESO/GitOps are external prerequisites.
+rhbk:
+  channel: stable-v26.4
+  source: redhat-operators

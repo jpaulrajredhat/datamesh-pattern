@@ -4,7 +4,15 @@
 
 include Makefile-common
 
-CLUSTERGROUP_LABEL ?= group-one
+CLUSTERGROUP_LABEL ?= datamesh-region
 .PHONY: import-default-spoke
 import-default-spoke: ## Import the default spoke cluster for this pattern, set VP_SPOKECONFIG and VP_HUBCONFIG env vars
 	@$(ANSIBLE_RUN) -e clustergroup_label=$(CLUSTERGROUP_LABEL) rhvp.cluster_utils.import_spoke_cluster
+
+##@ Data Mesh ACM integration (existing hub only)
+.PHONY: datamesh-acm-preflight datamesh-acm-deploy
+datamesh-acm-preflight: ## Check the existing ACM/GitOps hub without changing it
+	@python3 scripts/lib/acm_integration.py --check
+
+datamesh-acm-deploy: ## Register a dedicated Data Mesh GitOps root on an existing ACM hub
+	@python3 scripts/lib/acm_integration.py

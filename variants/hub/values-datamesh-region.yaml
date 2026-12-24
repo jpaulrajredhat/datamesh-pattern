@@ -1,0 +1,62 @@
+# Reusable native ACM spoke group; separate runtime validation required.
+clusterGroup:
+  applications:
+    datamesh:
+      argoProject: hub
+      name: datamesh
+      namespace: datamesh
+      path: charts/all/datamesh
+    datamesh-secrets:
+      argoProject: hub
+      name: datamesh-secrets
+      namespace: datamesh
+      path: charts/all/openbao-config
+    keycloak:
+      argoProject: hub
+      name: keycloak
+      namespace: keycloak
+      path: charts/all/keycloak
+    keycloak-credentials:
+      argoProject: hub
+      name: keycloak-credentials
+      namespace: keycloak
+      path: charts/all/keycloak-credentials
+    keycloak-secrets:
+      argoProject: hub
+      name: keycloak-secrets
+      namespace: keycloak
+      path: charts/all/openbao-config
+    openbao:
+      argoProject: hub
+      name: openbao
+      namespace: openbao
+      path: charts/all/openbao
+    openshift-external-secrets:
+      argoProject: hub
+      chart: openshift-external-secrets
+      chartVersion: 0.0.*
+      name: openshift-external-secrets
+      namespace: external-secrets
+  argoProjects:
+  - hub
+  name: datamesh-region
+  namespaces:
+    datamesh: null
+    external-secrets: null
+    external-secrets-operator:
+      operatorGroup: true
+      targetNamespaces: []
+    keycloak:
+      operatorGroup: true
+      targetNamespaces:
+      - keycloak
+    openbao: null
+  subscriptions:
+    eso:
+      channel: stable-v1
+      name: openshift-external-secrets-operator
+      namespace: external-secrets-operator
+    rhbk:
+      channel: stable-v26.4
+      name: rhbk-operator
+      namespace: keycloak

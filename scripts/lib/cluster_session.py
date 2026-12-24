@@ -64,14 +64,93 @@ def wait_resource(namespace, resource, timeout=600):
     raise RuntimeError(f'Timed out waiting for {namespace or "cluster"}/{resource}')
 
 
+def optional_json(resource, name, namespace=None):
+    args = ['oc', '--request-timeout=20s', 'get', resource, name, '--ignore-not-found', '-o', 'json']
+    if namespace:
+        args.extend(['-n', namespace])
+    raw = subprocess.check_output(args, text=True).strip()
+    return json.loads(raw) if raw else None
+
+
 def require_pattern():
-    patterns = oc_json('get', 'pattern', '-A')['items']
+    """Return the verified deployment mode and Argo application identities.
+
+    Only native active Data Mesh or the explicit ACM-local registration is
+    accepted. An unrelated Pattern alone is never sufficient.
+    """
+    patterns = []
+    if optional_json('crd', 'patterns.gitops.hybrid-cloud-patterns.io'):
+        patterns = oc_json('get', 'pattern', '-A')['items']
     matches = [p for p in patterns if p['metadata']['name'] == 'datamesh']
-    if len(matches) != 1:
-        raise RuntimeError('Expected exactly one datamesh Pattern; deploy it with pattern.sh first')
-    p = matches[0]
-    if p['metadata'].get('deletionTimestamp') or p['spec'].get('variant') != 'standalone':
-        raise RuntimeError('Only an active standalone Data Mesh Pattern is supported')
+    base = ['datamesh', 'datamesh-secrets', 'keycloak', 'keycloak-credentials',
+            'keycloak-secrets', 'openbao']
+    if matches:
+        if len(matches) != 1 or len(patterns) != 1:
+            raise RuntimeError('Unexpected overlapping Patterns; verify ownership')
+        p = matches[0]
+        variant = p['spec'].get('variant')
+        if p['metadata'].get('deletionTimestamp') or variant not in ('standalone', 'hub'):
+            raise RuntimeError('Only an active native Data Mesh standalone or hub Pattern is supported')
+        apps = ['datamesh-'+variant, *base, 'openshift-external-secrets']
+        if variant == 'hub':
+            apps.append('acm')
+        return {'mode': variant, 'namespace': 'vp-gitops', 'apps': apps}
+
+    apps = oc_json('get', 'applications.argoproj.io', '-A')['items']
+    roots = [a for a in apps if a['metadata']['name'] == 'datamesh-acm']
+    if len(roots) != 1:
+        raise RuntimeError('No unique Data Mesh native Pattern or ACM-local GitOps root; verify deployment')
+    root = roots[0]
+    ns = root['metadata']['namespace']
+    cluster_id = oc_json('get', 'clusterversion', 'version')['spec']['clusterID']
+    def owned(app, path):
+        m, spec = app['metadata'], app['spec']
+        ann = m.get('annotations', {})
+        return (m['namespace'] == ns and not m.get('deletionTimestamp') and
+                ann.get('datamesh.io/installation-mode') == 'acm-local' and
+                ann.get('datamesh.io/cluster-id') == cluster_id and
+                spec.get('project') == 'datamesh-integration' and
+                spec.get('source', {}).get('path') == path and
+                spec.get('destination', {}).get('server') == 'https://kubernetes.default.svc')
+    if not owned(root, 'charts/all/datamesh-acm'):
+        raise RuntimeError('ACM root has invalid ownership or cluster binding')
+    region = [a for a in apps if a['metadata']['name'] == 'datamesh-region-root' and
+              owned(a, 'charts/all/datamesh-region')]
+    if len(region) != 1:
+        raise RuntimeError('Wait for the ACM policy to create the regional GitOps root')
+    source = root['spec']['source']
+    region_source = region[0]['spec']['source']
+    if any(region_source.get(k) != source.get(k) for k in ('repoURL','targetRevision')):
+        raise RuntimeError('ACM root and regional application repository mismatch')
+    children = {
+        'openbao': ('openbao','openbao'),
+        'datamesh-secrets': ('openbao-config','datamesh'),
+        'keycloak-secrets': ('openbao-config','keycloak'),
+        'keycloak-credentials': ('keycloak-credentials','keycloak'),
+        'keycloak': ('keycloak','keycloak'),
+        'datamesh': ('datamesh','datamesh'),
+    }
+    for name, (path, dest) in children.items():
+        candidates = [a for a in apps if a['metadata']['name'] == name]
+        if len(candidates) != 1:
+            raise RuntimeError('Wait for unique ACM Data Mesh application: '+name)
+        a = candidates[0]
+        if (not owned(a, 'charts/all/'+path) or
+                a['spec']['destination'].get('namespace') != dest or
+                any(a['spec']['source'].get(k) != source.get(k) for k in ('repoURL','targetRevision'))):
+            raise RuntimeError('Unverified ACM application: '+name)
+    decisions = oc_json('get', 'placementdecisions', '-n', 'datamesh-management',
+                        '-l', 'cluster.open-cluster-management.io/placement=datamesh-local')['items']
+    names = {d['clusterName'] for p in decisions for d in p.get('status', {}).get('decisions', [])}
+    if names != {'local-cluster'}:
+        raise RuntimeError('ACM placement must select only local-cluster')
+    for n in ('openbao','keycloak','datamesh'):
+        m = oc_json('get', 'namespace', n)['metadata']
+        if (m.get('annotations', {}).get('datamesh.io/cluster-id') != cluster_id or
+                m.get('annotations', {}).get('datamesh.io/installation-mode') != 'acm-local'):
+            raise RuntimeError('Unverified ACM Data Mesh namespace: '+n)
+    return {'mode': 'acm-local', 'namespace': ns,
+            'apps': ['datamesh-acm','datamesh-region-root',*base]}
 
 
 def private_file(path):

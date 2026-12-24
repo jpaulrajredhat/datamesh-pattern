@@ -1,19 +1,15 @@
-# This goal of this metadata is mainly used as a source of truth for
-# documentation and qe
+# Data Mesh reference pattern; not a certified/maintained upstream pattern.
 metadata_version: "1.0"
-name: multicloud-gitops
-description: A multi-cloud pattern which uses GitOps, Hashicorp Vault and ACM to manage applications and secrets across clusters
+name: datamesh
+description: Governed data products on OpenShift with Iceberg REST, Trino, OpenBao, Keycloak and optional ACM
 pattern_version: "1.0"
-display_name: Multicloud Gitops
-repo_url: https://github.com/validatedpatterns/multicloud-gitops
-docs_repo_url: https://github.com/validatedpatterns/docs
-issues_url: https://github.com/validatedpatterns/multicloud-gitops/issues
-docs_url: https://validatedpatterns.io/patterns/multicloud-gitops/
-ci_url: https://validatedpatterns.io/ci/?pattern=mcgitops
-logo: https://validatedpatterns.io/images/logos/multicloud-gitops.png
-# can be sandbox, tested or maintained
-tier: maintained
-owners: mbaldessari, darkdoc
+display_name: Data Mesh
+repo_url: https://github.com/jpaulrajredhat/datamesh-pattern
+docs_repo_url: https://github.com/jpaulrajredhat/datamesh-pattern
+issues_url: https://github.com/jpaulrajredhat/datamesh-pattern/issues
+docs_url: https://github.com/jpaulrajredhat/datamesh-pattern
+tier: sandbox
+owners: jpaulrajredhat
 requirements:
   hub: # Main cluster
     compute:
@@ -62,17 +58,13 @@ requirements:
           replicas: 3
           type: m5.2xlarge
 
-# Loosely defined extra features like hypershift support, non-openshift
-# kubernetes support, spoke support
 extra_features:
-  hypershift_support: true
+  hypershift_support: false
   spoke_support: true
-
 external_requirements:
-# external quay, s3 bucket, agof tokens to access paywalled material, manifests, rag-llm hw (only selected regions)
 variants:
-  - name: hub
-    default: true
-    description: Default multicluster hub/spoke Multicloud Gitops variant
   - name: standalone
-    description: Single cluster Multicloud Gitops (no ACM) variant
+    default: true
+    description: Single-cluster Data Mesh
+  - name: hub
+    description: ACM hub and reusable regional Data Mesh group (integration preview)

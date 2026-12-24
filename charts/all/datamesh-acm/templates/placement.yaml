@@ -1,0 +1,103 @@
+{{- $i := .Values.integration -}}
+{{- $ns := .Release.Namespace -}}
+{{- $set := required "integration.clusterSet is required" $i.clusterSet -}}
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: {{ $ns }}
+  labels:
+    argocd.argoproj.io/managed-by: {{ required "integration.argoNamespace is required" $i.argoNamespace | quote }}
+  annotations:
+    argocd.argoproj.io/sync-wave: "-2"
+---
+apiVersion: cluster.open-cluster-management.io/v1beta2
+kind: ManagedClusterSetBinding
+metadata:
+  name: {{ $set | quote }}
+  namespace: {{ $ns }}
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+spec:
+  clusterSet: {{ $set | quote }}
+---
+apiVersion: cluster.open-cluster-management.io/v1beta1
+kind: Placement
+metadata:
+  name: datamesh-local
+  namespace: {{ $ns }}
+spec:
+  numberOfClusters: 1
+  clusterSets:
+    - {{ $set | quote }}
+  predicates:
+    - requiredClusterSelector:
+        labelSelector:
+          matchLabels:
+            name: local-cluster
+            local-cluster: "true"
+---
+apiVersion: policy.open-cluster-management.io/v1
+kind: Policy
+metadata:
+  name: datamesh-local-deployment
+  namespace: {{ $ns }}
+spec:
+  disabled: false
+  remediationAction: enforce
+  policy-templates:
+    - objectDefinition:
+        apiVersion: policy.open-cluster-management.io/v1
+        kind: ConfigurationPolicy
+        metadata:
+          name: datamesh-local-application
+        spec:
+          remediationAction: enforce
+          severity: medium
+          # Losing placement must not delete an application / persistent data.
+          pruneObjectBehavior: None
+          object-templates:
+            - complianceType: musthave
+              objectDefinition:
+                apiVersion: argoproj.io/v1alpha1
+                kind: Application
+                metadata:
+                  name: datamesh-region-root
+                  namespace: {{ $i.argoNamespace | quote }}
+                  labels:
+                    app.kubernetes.io/part-of: datamesh
+                  annotations:
+                    datamesh.io/installation-mode: acm-local
+                    datamesh.io/cluster-id: {{ required "integration.clusterID is required" $i.clusterID | quote }}
+                spec:
+                  project: datamesh-integration
+                  source:
+                    repoURL: {{ required "integration.repoURL is required" $i.repoURL | quote }}
+                    targetRevision: {{ required "integration.revision is required" $i.revision | quote }}
+                    path: charts/all/datamesh-region
+                    helm:
+                      valuesObject:
+                        integration:
+                          {{- toYaml $i | nindent 26 }}
+                  destination:
+                    server: https://kubernetes.default.svc
+                    namespace: {{ $i.argoNamespace | quote }}
+                  syncPolicy:
+                    automated:
+                      prune: false
+                      selfHeal: true
+                    retry:
+                      limit: 20
+---
+apiVersion: policy.open-cluster-management.io/v1
+kind: PlacementBinding
+metadata:
+  name: datamesh-local-deployment
+  namespace: {{ $ns }}
+placementRef:
+  apiGroup: cluster.open-cluster-management.io
+  kind: Placement
+  name: datamesh-local
+subjects:
+  - apiGroup: policy.open-cluster-management.io
+    kind: Policy
+    name: datamesh-local-deployment

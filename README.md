@@ -54,70 +54,49 @@ The diagram shows the enabled standalone configuration, not a guarantee of runti
 
 The Iceberg image is `quay.io/jpaulraj_se_jboss/iceberg-rest-catalog-postgres:1.2` (multi-architecture). Hive Metastore is intentionally removed from the deployment. The pattern does not migrate existing Hive tables.
 
-### Multiregion deployment with ACM (proposed R13)
+### Multiregion deployment with ACM (R15 integration)
 
-![Proposed multiregion Data Mesh architecture using ACM](images/datamesh-multiregion-architecture.svg)
+![Multiregion Data Mesh architecture using ACM](images/datamesh-multiregion-architecture.svg)
 
-**Status:** Planned extension; not implemented or validated by the current standalone workflow. The upstream Multicloud GitOps fork provides an ACM hub/spoke variant, but the inherited hub and example managed-cluster configuration still include legacy Vault and demonstration applications. Do not select that inherited variant as a Data Mesh deployment today.
+The same application charts serve all deployments. Use one of three paths:
 
-The design uses a management hub running the Validated Patterns Operator, Red Hat Advanced Cluster Management for Kubernetes (ACM) and OpenShift GitOps. ACM places the same regional cluster group on each selected managed OpenShift cluster. The shared Helm chart and policy repository are reused without duplicating application code by geography.
+| Mode | Target | Lifecycle owner | Status |
+|---|---|---|---|
+| Standalone (default) | Clean OpenShift cluster | Validated Patterns Operator | Existing R14 workflow |
+| Existing ACM hub / local region | OpenShift with ACM, GitOps 1.22 and ESO | Existing ACM and Argo CD | R15 integration; live validation pending |
+| Native ACM hub + spokes | Clean OpenShift hub with imported regions | Validated Patterns Operator and ACM | Declarative hub/spoke configuration; integration preview |
 
-| Responsibility | Management hub | Regional managed cluster |
-|---|---|---|
-| Cluster lifecycle | ACM import, placement, inventory and status | OpenShift infrastructure and cluster-local PVCs |
-| GitOps | Shared pattern configuration and managed-cluster placement | GitOps reconciliation of the reusable regional application stack |
-| Identity and secrets | Manage onboarding policy and operational access | Regional Keycloak, OpenBao, ESO and application credentials |
-| Policy | Reviewed governance policy repository and ACM cluster policy | OPAL / OPA, Keycloak group sync and Trino authorization |
-| Data and catalog | No regional data replication implied | Iceberg REST catalog + PostgreSQL, MinIO, domain data and persistent volumes |
-| Data engineering and consumption | Deployment and operational visibility | Airflow, dbt, Marquez, JupyterHub, Superset and MLflow |
+An existing hub is **not** a clean installation. R15 does not replace its Pattern CR, install duplicate ACM/GitOps/ESO operators, or adopt its unrelated Argo applications. The Data Mesh root uses a dedicated Argo CD project, and ACM places the regional root on the standard `local-cluster`. Only that cluster is targeted by the existing-hub integration.
 
-**Regional onboarding model.** Use one shared cluster-group definition, not a chart for each region. The planned hub values would use the same `managedClusterGroups` structure as the inherited Multicloud GitOps pattern:
-
-```yaml
-clusterGroup:
-  name: hub
-  managedClusterGroups:
-    regionalDataMesh:
-      name: datamesh-region
-      acmlabels:
-        - name: clusterGroup
-          value: datamesh-region
+```mermaid
+flowchart TD
+    Git[Data Mesh Git repository] --> Root[Dedicated Data Mesh Argo root]
+    Root --> Placement[ACM Placement + ConfigurationPolicy]
+    Placement --> Local[local-cluster regional root]
+    Local --> Mesh[Data Mesh application charts]
+    Local --> Identity[Keycloak + OpenBao]
+    ESO[Existing External Secrets Operator] --> Identity
+    Mesh --> Catalog[Trino + Iceberg REST + PostgreSQL + MinIO]
+    Mesh --> Tools[JupyterHub + Airflow + dbt + Superset + MLflow + Marquez + OPAL]
 ```
 
-A proposed `variants/hub/values-datamesh-region.yaml` will declare the regional operator subscriptions, namespaces, projects and applications, reusing `charts/all/datamesh`, `charts/all/keycloak`, `charts/all/openbao` and the existing secret integration charts. Keep `main.variant: standalone` as the default until the new hub variant is implemented and tested. ACM is optional for the standalone deployment and required for this proposed ACM-managed topology.
+For the separate native hub mode, `variants/hub/values-hub.yaml` defines ACM and the Data Mesh stack in place of the inherited demo/Vault applications. The reusable `variants/hub/values-datamesh-region.yaml` defines the regional stack. The hub selects imported OpenShift clusters with `clusterGroup=datamesh-region`, excluding its own local cluster. Additional geographic labels are onboarding metadata rather than separate chart definitions.
 
-| Example managed cluster | clusterGroup | datamesh-region |
+| Managed cluster example | clusterGroup | datamesh-region |
 |---|---|---|
 | openshift-na | datamesh-region | na |
 | openshift-eu | datamesh-region | eu |
 | openshift-apac | datamesh-region | apac |
 
-After R13 implementation, import an available OpenShift cluster into ACM using the documented import workflow, wait until it is accepted and available, and apply the labels on the management hub. For example, to onboard Europe:
+This is the intended native multi-region extension, not a claim of completed multi-cluster validation. Existing-hub mode deliberately refuses remote placement. Do not label remote sites for automatic deployment until the native regional GitOps reconciliation and per-spoke credential bootstrap have been validated. The current bootstrap guard supports the local ACM deployment and native hub/standalone; it intentionally refuses unverified spoke environments.
 
-```bash
-# Illustrative R13 onboarding, not a command to run against the current standalone pattern.
-oc --context "$HUB_CONTEXT" label managedcluster openshift-eu \
-  clusterGroup=datamesh-region \
-  datamesh-region=eu --overwrite
-```
-
-The intent is for ACM placement and GitOps to reconcile the same chart on new matching clusters, using cluster-local ingress domains and environment-specific settings. No application-template edits or region-specific chart forks should be required for additional regions. Each newly imported cluster still needs suitable storage, registry access, trusted TLS, secure local credential initialization and functional validation.
-
-Region labels are placement metadata, not a data residency enforcement mechanism. The implementation must explicitly configure regional datasets, identity and policy, isolate persistence, and test permitted and denied access. Shared identity federation, cross-region data replication, disaster recovery and federated Trino queries are separate integration projects, not implied by ACM placement.
-
-**Demonstration and acceptance plan (R13):**
-
-1. Adapt the ACM hub variant, remove inherited Vault/demo applications from that variant, update pattern metadata, and keep standalone behavior intact.
-2. Add a single reusable regional cluster group and a safe per-cluster initialization workflow; avoid creating a second standalone Pattern on ACM-managed spokes.
-3. Import the first region and verify ACM availability, GitOps sync, local credentials, SSO, Iceberg write/read and policy enforcement.
-4. Import a second region using only onboarding metadata and cluster-specific operational settings; verify the same regional application definitions reconcile without modifying shared charts.
-5. Verify independent regional storage/catalogs, regional data access restrictions, credential separation and consistent policy revisions. Add further regions using the same onboarding process.
+Each region requires suitable storage, trusted TLS, cluster-local secrets and individual functional validation. Region labels are placement metadata, not data residency enforcement. Shared identity federation, data replication, disaster recovery and cross-region Trino federation are separate projects.
 
 See [Multicloud GitOps managed cluster sites](https://validatedpatterns.io/patterns/multicloud-gitops/mcg-managed-cluster/) and [ClusterGroup in values files](https://validatedpatterns.io/learn/clustergroup-in-values-files/) for the upstream placement model.
 
 ## 3. Prerequisites
 
-- Fresh OpenShift cluster with cluster-admin access, working ingress, DNS, trusted TLS and a supported operator catalog.
+- OpenShift with cluster-admin access, working ingress, DNS, trusted TLS and a supported operator catalog. R15 preflight restricts the target to OCP 4.18–4.22; verify actual operator support for the selected version. A native deployment requires a clean cluster; the existing-hub mode requires ready ACM, GitOps 1.22 and ESO.
 - Exactly one default dynamic storage class, or adapt the current preflight before using a different arrangement. Ensure sufficient backing capacity and expansion support.
 - Registry access to Red Hat and the images referenced by the Helm charts; access to the pattern and policy Git repositories.
 - Administrator workstation with `oc`, Helm 3, Git, Bash, jq, OpenSSL and Python 3.9+.
@@ -131,7 +110,9 @@ Suggested test sizing: 32 vCPU, 128 GiB RAM and 300–500 GiB node root disk for
 |---|---|
 | `values-global.yaml` | Pattern-wide settings |
 | `variants/standalone/values-standalone.yaml` | Namespaces, operator subscriptions and GitOps applications |
-| `variants/hub/` | Inherited ACM hub and example spoke definitions; proposed R13 adaptation, not the current Data Mesh installation target |
+| `variants/hub/` | Native ACM hub and reusable regional cluster group (preview) |
+| `charts/all/datamesh-acm/` | Existing-hub integration: ACM placement, cluster set binding and policy |
+| `charts/all/datamesh-region/` | Regional GitOps app-of-apps for the existing hub |
 | `charts/all/datamesh/values.yaml` | Effective application defaults |
 | `charts/all/keycloak/` | Keycloak CR, PostgreSQL, service CA TLS and route |
 | `charts/all/keycloak-credentials/` | Keycloak ExternalSecrets |
@@ -144,7 +125,34 @@ The umbrella chart retains MinIO at **50Gi** by default (`minio.persistence.size
 
 OPAL policy repository is `https://github.com/jpaulrajredhat/opa-policies.git`, with effective branch `feature/datamesh-security` in the umbrella chart. Verify this branch contains the reviewed policies before deployment; pin reviewed revisions for production.
 
-## 5. Fresh cluster installation
+## 5. Installation
+
+### Option A — Existing ACM hub, local region
+
+Use this option when an existing Pattern (for example Multicloud GitOps) or another approved installation already owns ACM, Argo CD and ESO. Keep that installation intact. The only direct API creates are the dedicated Data Mesh `AppProject` and root `Application`; all application infrastructure, including the Keycloak subscription, comes from GitOps. No per-environment workload manifests or manual `oc apply` are needed.
+
+From the repository root, commit and push the changes first. Choose the correct OpenShift context and confirm that your HTTPS Git remote points at the published branch:
+
+```bash
+export TARGET_ORIGIN=gitops
+./pattern.sh make datamesh-acm-preflight
+./pattern.sh make datamesh-acm-deploy
+```
+
+If multiple Argo CD instances exist, explicitly select the intended one with `VP_DATAMESH_ARGO_NAMESPACE`. Otherwise the script discovers the unique available instance. The script verifies the local ACM cluster is joined, available, and in the default cluster set; checks the configuration-policy controller, required CRDs, ESO, node pressure, storage and Git revision; renders the integration charts; and refuses namespace, application or operator ownership collisions. Deployment requires confirmation of the discovered cluster domain. Repeating the same registration does not recreate or update an existing matching root.
+
+Monitor the placement and applications:
+
+```bash
+oc get placement,placementdecision,policy -n datamesh-management
+oc get applications.argoproj.io -A
+oc get subscriptions,csv -n keycloak
+oc get pods -n openbao
+```
+
+The placement must select **only local-cluster**. Wait for `datamesh-acm`, `datamesh-region-root` and the six child applications to appear. Then proceed directly to **Step 3** below, using a new recovery path for this cluster. The existing ESO application is not installed or managed by Data Mesh. The validator checks only the eight Data Mesh-owned applications in this mode.
+
+### Option B — Native Validated Pattern (clean cluster)
 
 The framework is the only deployment engine. `pattern.sh` and the Patterns Operator create the Argo CD applications, subscriptions, namespaces and Helm-managed resources. The three local scripts initialize credentials and validate the already-deployed infrastructure; they never submit or install a Pattern.
 
@@ -190,7 +198,9 @@ oc get subscriptions,csv -n external-secrets-operator
 oc get pods -n openbao
 ```
 
-Wait for the standalone `datamesh` Pattern to appear. OpenBao may initially be sealed; the application pods may wait for secrets. These startup dependencies are expected. Do not wait for every application to become healthy before initialization.
+Wait for the native `datamesh` Pattern to appear. OpenBao may initially be sealed; the application pods may wait for secrets. These startup dependencies are expected. Do not wait for every application to become healthy before initialization.
+
+For a clean native ACM hub, the R15 preview uses the same framework with `TARGET_VARIANT=hub` for both preflight and deployment. Do not use it on an existing ACM hub. Native ACM hub/spoke reconciliation remains a separate live validation gate.
 
 ### Step 3 — Initialize, unseal and configure OpenBao
 
@@ -237,11 +247,13 @@ oc -n datamesh get deployments,pods,pvc,route
 oc -n keycloak get keycloak,pods,pvc,route
 ```
 
-Review output, not just the exit code. The validator checks the expected 22 Data Mesh deployments, required ExternalSecrets, bound PVCs, MinIO warehouse and artifact buckets, REST catalog configuration, Keycloak readiness, Airflow database/import checks and all eight Argo applications. It returns nonzero on a failed infrastructure check. Functional workflows are reported as SKIP until exercised separately. Use `bash scripts/validate-pattern.sh --core "$MESH_ADMIN_UUID"` for the optional browser-authenticated disposable Iceberg SQL test.
+Review output, not just the exit code. The validator checks the expected 22 Data Mesh deployments, required ExternalSecrets, bound PVCs, MinIO warehouse and artifact buckets, REST catalog configuration, Keycloak readiness, Airflow database/import checks and the expected Argo applications for the selected deployment mode. It returns nonzero on a failed infrastructure check. Functional workflows are reported as SKIP until exercised separately. Use `bash scripts/validate-pattern.sh --core "$MESH_ADMIN_UUID"` for the optional browser-authenticated disposable Iceberg SQL test.
 
 ### Uninstall and reinstall
 
-The native framework target is:
+The native framework target is **only** for a native Data Mesh Pattern. Never use it for existing-hub integration (that would risk shared infrastructure). The ACM-local registration does not auto-prune or delete persistent data; removal needs a reviewed, Data Mesh-only lifecycle procedure.
+
+For the native Pattern:
 
 ```bash
 ./pattern.sh make uninstall
@@ -259,7 +271,7 @@ scripts/
   lib/                     # Internal implementation; not separate install commands
 ```
 
-The older deployment wrappers, one-off secret seeders and duplicate provisioning scripts are retired. The privileged integration logic remains on the administrator workstation; do not turn the OpenBao root token or Keycloak master administrator credentials into GitOps-managed Secrets or Jobs. Bucket initialization remains in the chart-managed MinIO sidecar. Regional ACM onboarding and further declarative reconciliation are separate future work.
+The older deployment wrappers, one-off secret seeders and duplicate provisioning scripts are retired. The privileged integration logic remains on the administrator workstation; do not turn the OpenBao root token or Keycloak master administrator credentials into GitOps-managed Secrets or Jobs. Bucket initialization remains in the chart-managed MinIO sidecar. ACM-local registration is implemented as a framework Make target, with the internal helper under `scripts/lib/`. Native remote onboarding and scoped removal of an existing-hub integration still require runtime validation.
 
 ## 6. Application access
 
@@ -407,9 +419,11 @@ Before declaring a release complete:
 - [ ] Pass browser SSO, notebook, Trino/Iceberg, regional authorization and masking tests.
 - [ ] Pass Airflow execution, lineage, Superset and MLflow artifact tests.
 - [ ] Review internal API authorization, TLS, network isolation, backup and recovery.
+- [ ] Confirm ACM-local placement, scoped Argo project reconciliation and no changes to the existing hub apps.
+- [ ] Validate native hub/spoke reconciliation and secure per-region bootstrap before remote onboarding.
 - [ ] Confirm fresh-cluster execution of the framework-native deployment, initialization, and PASS/FAIL/SKIP validator.
 
-The current code is a single-instance reference baseline. Production HA, automatic unseal, immutable image/policy pinning, capacity benchmarking and full disaster recovery require further engineering. Initialization is interactive; fresh-cluster execution of the consolidated workflow and functional validation remain pending.
+The current code remains a reference baseline; R15 adds existing-hub local placement and native hub/spoke configuration without claiming a validated multi-region release. Production HA, automatic unseal, immutable image/policy pinning, capacity benchmarking and full disaster recovery require further engineering. Initialization is interactive; fresh-cluster execution of the consolidated workflow and functional validation remain pending.
 
 ## 10. Source and integration tests
 

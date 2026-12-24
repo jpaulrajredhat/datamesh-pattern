@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Validation for the default standalone Data Mesh variant, not a functional certification.
+# Validation for native and ACM-local Data Mesh; not a functional certification.
 set -uo pipefail
 set +x
 cd "$(dirname "$0")/.."
@@ -61,16 +61,20 @@ pvcs() {
   done
 }
 argo_health() {
-  local app end=$((SECONDS + 300))
-  local apps=(datamesh-standalone datamesh datamesh-secrets keycloak keycloak-credentials keycloak-secrets openbao openshift-external-secrets)
+  local end=$((SECONDS + 300)) info ns count
+  local apps=()
+  info=$(PYTHONPATH=scripts/lib python3 -c 'import json; from cluster_session import require_pattern; print(json.dumps(require_pattern()))') || return 1
+  ns=$(jq -er '.namespace' <<< "$info") || return 1
+  while IFS= read -r app; do apps+=("$app"); done < <(jq -r '.apps[]' <<< "$info")
+  count=${#apps[@]}
   while (( SECONDS < end )); do
-    if oc -n vp-gitops get applications.argoproj.io "${apps[@]}" -o json | jq -e '
-       (.items|length)==8 and all(.items[]; .status.sync.status=="Synced" and .status.health.status=="Healthy")' >/dev/null; then
+    if oc -n "$ns" get applications.argoproj.io "${apps[@]}" -o json | jq -e --argjson count "$count" '
+       (.items|length)==$count and all(.items[]; .status.sync.status=="Synced" and .status.health.status=="Healthy")' >/dev/null; then
       return 0
     fi
     sleep 5
   done
-  oc -n vp-gitops get applications.argoproj.io
+  oc -n "$ns" get applications.argoproj.io
   return 1
 }
 no_legacy() {
@@ -109,7 +113,7 @@ check 'MinIO warehouse bucket' warehouse warehouse
 check 'MinIO MLflow artifacts bucket' warehouse mlflow-artifacts
 check 'Airflow database' oc -n datamesh exec deployment/airflow -c scheduler -- airflow db check
 check 'Airflow DAG import errors empty' airflow_imports
-check 'all eight GitOps applications Synced/Healthy' argo_health
+check 'Data Mesh GitOps applications Synced/Healthy' argo_health
 printf '\nSKIP: browser SSO; notebook spawn/persistence; authenticated SQL reads/writes; regional policy and masking; DAG execution; lineage; Superset and MLflow functional tests.\n'
 printf 'Infrastructure failures: %s\n' "$failures"
 (( failures == 0 ))

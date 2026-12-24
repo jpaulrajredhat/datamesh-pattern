@@ -1,0 +1,5 @@
+apiVersion: v2
+name: datamesh-acm
+description: ACM local-cluster placement and policy for Data Mesh
+type: application
+version: 0.1.0

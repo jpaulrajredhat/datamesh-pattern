@@ -1,0 +1,48 @@
+{{- $i := .Values.integration -}}
+{{- $apps := list
+ (dict "name" "openbao" "ns" "openbao" "path" "openbao")
+ (dict "name" "datamesh-secrets" "ns" "datamesh" "path" "openbao-config")
+ (dict "name" "keycloak-secrets" "ns" "keycloak" "path" "openbao-config")
+ (dict "name" "keycloak-credentials" "ns" "keycloak" "path" "keycloak-credentials")
+ (dict "name" "keycloak" "ns" "keycloak" "path" "keycloak")
+ (dict "name" "datamesh" "ns" "datamesh" "path" "datamesh") -}}
+{{- range $app := $apps }}
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: {{ $app.name }}
+  namespace: {{ required "integration.argoNamespace is required" $i.argoNamespace | quote }}
+  labels:
+    app.kubernetes.io/part-of: datamesh
+  annotations:
+    datamesh.io/installation-mode: acm-local
+    datamesh.io/cluster-id: {{ required "integration.clusterID is required" $i.clusterID | quote }}
+spec:
+  project: datamesh-integration
+  source:
+    repoURL: {{ required "integration.repoURL is required" $i.repoURL | quote }}
+    targetRevision: {{ required "integration.revision is required" $i.revision | quote }}
+    path: charts/all/{{ $app.path }}
+    helm:
+      valueFiles:
+        - /values-global.yaml
+        - /variants/standalone/values-standalone.yaml
+      valuesObject:
+        global:
+          pattern: datamesh
+          repoURL: {{ $i.repoURL | quote }}
+          targetRevision: {{ $i.revision | quote }}
+          localClusterDomain: {{ required "integration.domain is required" $i.domain | quote }}
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: {{ $app.ns }}
+  syncPolicy:
+    automated:
+      prune: false
+      selfHeal: true
+    retry:
+      limit: 20
+    syncOptions:
+      - SkipDryRunOnMissingResource=true
+{{- end }}
