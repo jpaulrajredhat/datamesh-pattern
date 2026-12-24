@@ -11,7 +11,8 @@ global:
     mode: managed
 
   secretStore:
-    backend: openbao
+    # backend: openbao
+    backend: none
 
   options:
     useCSV: false
