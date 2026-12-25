@@ -1,0 +1,18 @@
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: opal-client-ingress
+spec:
+  podSelector:
+    matchLabels:
+      app: opal-client
+  policyTypes:
+  - Ingress
+  ingress:
+  - from:
+    - podSelector:
+        matchLabels:
+          app: trino
+    ports:
+    - protocol: TCP
+      port: 8181
