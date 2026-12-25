@@ -63,7 +63,7 @@ pvcs() {
 argo_health() {
   local end=$((SECONDS + 300)) info ns count
   local apps=()
-  info=$(PYTHONPATH=scripts/lib python3 -c 'import json; from cluster_session import require_pattern; print(json.dumps(require_pattern()))') || return 1
+  info=$(source scripts/lib/cluster-session.sh; pattern_info) || return 1
   ns=$(jq -er '.namespace' <<< "$info") || return 1
   while IFS= read -r app; do apps+=("$app"); done < <(jq -r '.apps[]' <<< "$info")
   count=${#apps[@]}
@@ -98,7 +98,7 @@ warehouse() {
 }
 check 'cluster and node conditions' cluster_health
 check 'OpenBao initialized and unsealed' bash -o pipefail -c 'oc -n openbao exec openbao-0 -- bao status -format=json | jq -e ".initialized==true and .sealed==false" >/dev/null'
-check 'Data Mesh ExternalSecrets' secrets_ready datamesh openbao-smoke-test datamesh-postgres datamesh-iceberg-db minio-credentials datamesh-trino datamesh-airflow datamesh-airflow-oauth datamesh-jupyterhub datamesh-marquez-db datamesh-marquez-oauth datamesh-mlflow datamesh-mlflow-oauth datamesh-superset datamesh-superset-oauth datamesh-trino-oauth2 trino-group-sync
+check 'Data Mesh ExternalSecrets' secrets_ready datamesh openbao-smoke-test datamesh-postgres datamesh-iceberg-db minio-credentials datamesh-trino datamesh-airflow datamesh-airflow-oauth datamesh-jupyterhub datamesh-marquez-db datamesh-marquez-oauth datamesh-mlflow datamesh-mlflow-oauth datamesh-superset datamesh-superset-oauth datamesh-trino-oauth2 trino-group-sync datamesh-opal-server datamesh-opal-client
 check 'Keycloak ExternalSecrets' secrets_ready keycloak openbao-smoke-test datamesh-client-credentials keycloak-pgsql-user
 check 'matching OAuth2 credentials' bash scripts/lib/verify-datamesh-security-secrets.sh
 check 'Keycloak PostgreSQL rollout' rollouts keycloak keycloak-pgsql

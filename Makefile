@@ -12,7 +12,7 @@ import-default-spoke: ## Import the default spoke cluster for this pattern, set 
 ##@ Data Mesh ACM integration (existing hub only)
 .PHONY: datamesh-acm-preflight datamesh-acm-deploy
 datamesh-acm-preflight: ## Check the existing ACM/GitOps hub without changing it
-	@python3 scripts/lib/acm_integration.py --check
+	@bash scripts/lib/acm-integration.sh --check
 
 datamesh-acm-deploy: ## Register a dedicated Data Mesh GitOps root on an existing ACM hub
-	@python3 scripts/lib/acm_integration.py
+	@bash scripts/lib/acm-integration.sh

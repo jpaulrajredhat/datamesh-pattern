@@ -220,7 +220,7 @@ For a retry, reuse the original path and matching cluster-binding file. Never ge
 ### Step 4 — Configure Keycloak and applications
 
 ```bash
-python3 scripts/configure-datamesh.py "$RECOVERY_FILE" --demo-users
+./scripts/configure-datamesh.sh "$RECOVERY_FILE" --demo-users
 ```
 
 Omit `--demo-users` outside a disposable validation environment. Supply `--ca-file /absolute/path/ca.pem` for a trusted ingress CA where needed; this does not distribute CA trust into application containers. The command pins the selected OpenShift context, verifies the private recovery file and OpenBao state, waits for CRDs and Keycloak resources, seeds the missing PostgreSQL credential, and waits for Keycloak to become available. Then it provisions application credentials, verifies ESO synchronization against OpenBao values, creates/verifies the realm and group synchronization client, configures the MLflow MinIO bucket policy, and provisions five SSO clients. Enter the operator-generated Keycloak master administrator credentials when prompted. Obtain them privately from the actual `keycloak-initial-admin` Secret and change temporary credentials according to your organizational policy. Demo passwords are prompted interactively.
@@ -266,7 +266,7 @@ Uninstall is experimental; confirm cluster-admin access, the exact target and ow
 ```text
 scripts/
   bootstrap-openbao.sh     # Initialize/unseal/configure OpenBao
-  configure-datamesh.py    # Keycloak + credentials + SSO + optional users
+  configure-datamesh.sh    # Keycloak + credentials + SSO + optional users
   validate-pattern.sh      # Preflight, infrastructure and optional SQL test
   lib/                     # Internal implementation; not separate install commands
 ```
@@ -296,7 +296,7 @@ MinIO uses its own credentials; do not assume Keycloak browser SSO for MinIO. In
 If not created during configuration:
 
 ```bash
-python3 scripts/configure-datamesh.py "$RECOVERY_FILE" --demo-users
+./scripts/configure-datamesh.sh "$RECOVERY_FILE" --demo-users
 ```
 
 | User | Expected direct group | JupyterHub outcome | Expected Trino policy test |

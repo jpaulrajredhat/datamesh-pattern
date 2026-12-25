@@ -162,10 +162,10 @@ opal:
     url: https://github.com/jpaulrajredhat/opa-policies.git
     branch: feature/datamesh-security
   server:
-    image: permitio/opal-server:latest
+    image: docker.io/permitio/opal-server@sha256:017df710f7e62fd1b087a766d781353f2ed994c99fc30fe020caa6e160844cd9
     port: 7002
   client:
-    image: permitio/opal-client:latest
+    image: docker.io/permitio/opal-client@sha256:4bc615502af3ed3885e0a2e21aa54b1b16cdd81956b088b71018e4167676e3df
     opaPort: 8181
     serverUrl: http://opal-server:7002
 datalineage:

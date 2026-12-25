@@ -21,6 +21,24 @@ spec:
             - name: opal-home
               mountPath: /tmp/opal-home
           env:
+            - name: OPAL_AUTH_DISABLED
+              value: "false"
+            - name: OPAL_AUTH_PUBLIC_KEY_FORMAT
+              value: pem
+            - name: OPAL_AUTH_JWT_ALGORITHM
+              value: RS256
+            - name: OPAL_AUTH_REQUIRE_EXP
+              value: "true"
+            - name: OPAL_AUTH_PUBLIC_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: datamesh-opal-client
+                  key: public-key
+            - name: OPAL_CLIENT_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: datamesh-opal-client
+                  key: client-token
             - name: HOME
               value: /tmp/opal-home
             - name: XDG_RUNTIME_DIR
